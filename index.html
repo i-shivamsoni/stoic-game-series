@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Practicing Stoic — Interactive Game Series</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;overflow-x:hidden;font-family:'Segoe UI',system-ui,sans-serif;transition:background 0.3s,color 0.3s}
+a{text-decoration:none;color:inherit}
+
+/* ── Light theme (default) ── */
+:root{
+  --bg:#f8f7f4;--text:#2d3436;--subtle:#636e72;--muted:#b2bec3;
+  --card-bg:#fff;--card-border:rgba(0,0,0,0.08);--card-shadow:rgba(0,0,0,0.06);
+  --hover-shadow:rgba(0,0,0,0.12);--mechanic-bg:rgba(0,0,0,0.04);--mechanic-text:#555;
+  --glow:rgba(108,92,231,0.08);--footer-link:#6c5ce7;
+}
+/* ── Dark theme ── */
+[data-theme="dark"]{
+  --bg:#0f0f1a;--text:#e0dfe4;--subtle:#888;--muted:#555;
+  --card-bg:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);--card-border:rgba(255,255,255,0.06);--card-shadow:rgba(0,0,0,0.2);
+  --hover-shadow:rgba(0,0,0,0.3);--mechanic-bg:rgba(255,255,255,0.05);--mechanic-text:#aaa;
+  --glow:rgba(108,92,231,0.12);--footer-link:#6c5ce7;
+}
+
+body{background:var(--bg);color:var(--text)}
+
+.theme-toggle{position:fixed;top:16px;right:16px;z-index:100;background:var(--card-border);border:none;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;transition:background 0.2s}
+.theme-toggle:hover{opacity:0.8}
+
+.hero{text-align:center;padding:60px 24px 40px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:600px;height:600px;background:radial-gradient(circle,var(--glow) 0%,transparent 70%);pointer-events:none}
+.hero h1{font-size:clamp(28px,5vw,48px);font-weight:300;letter-spacing:1px;margin-bottom:8px;position:relative}
+.hero h1 span{color:#6c5ce7}
+.hero .subtitle{font-size:clamp(14px,2.5vw,18px);color:var(--subtle);max-width:560px;margin:0 auto;font-style:italic;line-height:1.5}
+.hero .badge{display:inline-block;margin-top:16px;padding:6px 16px;border-radius:20px;font-size:13px;color:#6c5ce7;border:1px solid rgba(108,92,231,0.3);background:rgba(108,92,231,0.08)}
+.source{font-size:13px;color:var(--muted);margin-top:12px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;max-width:960px;margin:0 auto;padding:0 24px 60px}
+
+.card{position:relative;background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:28px 24px;transition:transform 0.25s ease,border-color 0.25s ease,box-shadow 0.25s ease;cursor:pointer;overflow:hidden}
+.card:hover{transform:translateY(-4px);box-shadow:0 12px 40px var(--hover-shadow)}
+.card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:16px 16px 0 0}
+
+.card[data-color="judge"]::after{background:#6c5ce7}
+.card[data-color="judge"]:hover{border-color:rgba(108,92,231,0.4)}
+.card[data-color="time"]::after{background:#0984e3}
+.card[data-color="time"]:hover{border-color:rgba(9,132,227,0.4)}
+.card[data-color="desire"]::after{background:#e84393}
+.card[data-color="desire"]:hover{border-color:rgba(232,67,147,0.4)}
+.card[data-color="fame"]::after{background:#e17055}
+.card[data-color="fame"]:hover{border-color:rgba(225,112,85,0.4)}
+.card[data-color="forge"]::after{background:#e17055}
+.card[data-color="forge"]:hover{border-color:rgba(225,112,85,0.4)}
+.card[data-color="practice"]::after{background:#00b894}
+.card[data-color="practice"]:hover{border-color:rgba(0,184,148,0.4)}
+
+.card .num{font-size:13px;color:var(--muted);font-weight:600;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px}
+.card .emoji{font-size:36px;margin-bottom:8px}
+.card h2{font-size:20px;font-weight:600;margin-bottom:4px}
+.card .chapters{font-size:12px;color:var(--muted);margin-bottom:10px}
+.card .tagline{font-size:14px;color:var(--subtle);line-height:1.5;font-style:italic;margin-bottom:14px}
+.card .desc{font-size:13px;color:var(--subtle);line-height:1.6;margin-bottom:16px}
+.card .mechanic{display:inline-block;font-size:11px;padding:4px 10px;border-radius:12px;background:var(--mechanic-bg);color:var(--mechanic-text);margin-right:4px;margin-bottom:4px}
+.card .play{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:14px;font-weight:600;color:#6c5ce7;transition:gap 0.2s}
+.card:hover .play{gap:10px}
+
+.footer{text-align:center;padding:20px 24px 40px;font-size:13px;color:var(--muted);line-height:1.8}
+.footer a{color:var(--footer-link);text-decoration:underline;text-underline-offset:2px}
+
+@media(max-width:600px){
+.hero{padding:40px 20px 30px}
+.grid{grid-template-columns:1fr;padding:0 16px 40px}
+.card{padding:22px 18px}
+.theme-toggle{top:12px;right:12px;width:36px;height:36px;font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<button class="theme-toggle" id="theme-btn" title="Toggle light/dark theme" aria-label="Toggle theme"></button>
+
+<div class="hero">
+  <h1>The <span>Practicing Stoic</span></h1>
+  <div class="subtitle">"The Stoics offer help with things that matter most: negative emotions, fear of death, desire, the opinions of others."</div>
+  <div class="badge">6 Interactive Games</div>
+  <div class="source">Based on Ward Farnsworth's <em>The Practicing Stoic</em></div>
+</div>
+
+<div class="grid">
+
+  <a href="1-inner-citadel/index.html" class="card" data-color="judge">
+    <div class="num">Game 1</div>
+    <div class="emoji">&#127984;</div>
+    <h2>The Inner Citadel</h2>
+    <div class="chapters">Chapters 1-2: Judgment &amp; Externals</div>
+    <div class="tagline">"You don't react to events. You react to your judgments about them."</div>
+    <div class="desc">You are a sentinel guarding an inner citadel. Threats arrive at the gate -- but most are judgments you're adding to neutral events. Learn to insert, rewrite, and dissolve them.</div>
+    <div>
+      <span class="mechanic">Judgment Inserter</span>
+      <span class="mechanic">Control Sorting</span>
+      <span class="mechanic">Marcus's Morning</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+  <a href="2-cosmic-view/index.html" class="card" data-color="time">
+    <div class="num">Game 2</div>
+    <div class="emoji">&#127756;</div>
+    <h2>The Cosmic View</h2>
+    <div class="chapters">Chapters 3-4: Perspective &amp; Death</div>
+    <div class="tagline">"You will clear ample space by comprehending the scale of the universe."</div>
+    <div class="desc">You are an astronomer of the self -- zooming out with a metaphorical telescope to see problems from vast distances. Your crisis is a speck. And that's liberating.</div>
+    <div>
+      <span class="mechanic">Zoom Slider</span>
+      <span class="mechanic">Memento Mori</span>
+      <span class="mechanic">The Living Moment</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+  <a href="3-desire-engine/index.html" class="card" data-color="desire">
+    <div class="num">Game 3</div>
+    <div class="emoji">&#9889;</div>
+    <h2>The Desire Engine</h2>
+    <div class="chapters">Chapters 5-6: Desire, Wealth &amp; Pleasure</div>
+    <div class="tagline">"Getting what we want tends not to produce the satisfaction we imagined."</div>
+    <div class="desc">You are a test subject in a Desire Lab. Scientists (the Stoics) show you how your desire machinery malfunctions -- treadmills, fever drinks, and the grip that chokes joy.</div>
+    <div>
+      <span class="mechanic">Satisfaction Meter</span>
+      <span class="mechanic">Hedonic Treadmill</span>
+      <span class="mechanic">Grip Slider</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+  <a href="4-reputation/index.html" class="card" data-color="fame">
+    <div class="num">Game 4</div>
+    <div class="emoji">&#127917;</div>
+    <h2>The Reputation Game</h2>
+    <div class="chapters">Chapters 7-8: What Others Think &amp; Valuation</div>
+    <div class="tagline">"How much trouble he avoids by not looking to see what his neighbor does or thinks."</div>
+    <div class="desc">You are an actor performing roles written by others. A hidden integrity meter tracks your real character while the visible applause meter rewards conformity.</div>
+    <div>
+      <span class="mechanic">Conformity Engine</span>
+      <span class="mechanic">Insult Immunity</span>
+      <span class="mechanic">Hidden Integrity</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+  <a href="5-forge/index.html" class="card" data-color="forge">
+    <div class="num">Game 5</div>
+    <div class="emoji">&#128296;</div>
+    <h2>The Stoic Forge</h2>
+    <div class="chapters">Chapters 9-10: Emotion &amp; Adversity</div>
+    <div class="tagline">"The art of life is more like the wrestler's art than the dancer's."</div>
+    <div class="desc">Emotions hit like waves. Adversity arrives like raw metal. The Stoic doesn't suppress -- they delay, decompose, and forge difficulty into something stronger.</div>
+    <div>
+      <span class="mechanic">Delay Tactic</span>
+      <span class="mechanic">Fear Decomposition</span>
+      <span class="mechanic">Forge Levels</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+  <a href="6-daily-practice/index.html" class="card" data-color="practice">
+    <div class="num">Game 6</div>
+    <div class="emoji">&#9968;</div>
+    <h2>The Daily Practice</h2>
+    <div class="chapters">Chapters 11-13: Virtue, Learning &amp; Critics</div>
+    <div class="tagline">"Waste no more time arguing about what a good person should be. Be one."</div>
+    <div class="desc">The capstone. Happiness is a byproduct of virtue. Build daily Stoic habits -- morning preparation, evening review, consistency tracking -- and integrate all six games.</div>
+    <div>
+      <span class="mechanic">Nightly Review</span>
+      <span class="mechanic">Consistency Test</span>
+      <span class="mechanic">Integration</span>
+    </div>
+    <div class="play">Play &#8594;</div>
+  </a>
+
+</div>
+
+<div class="footer">
+  Built as <a href="https://explorabl.es/" target="_blank" rel="noopener">explorable explanations</a> -- single-file HTML, no frameworks, no dependencies.<br>
+  Inspired by <a href="https://ncase.me/" target="_blank" rel="noopener">Nicky Case</a>.
+</div>
+
+<script>
+(function(){
+  var btn=document.getElementById('theme-btn');
+  var saved=localStorage.getItem('stoic-theme');
+  function apply(t){
+    document.documentElement.setAttribute('data-theme',t);
+    btn.textContent=t==='dark'?'\u2600\uFE0F':'\uD83C\uDF19';
+    localStorage.setItem('stoic-theme',t);
+  }
+  apply(saved||'light');
+  btn.addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme');
+    apply(cur==='dark'?'light':'dark');
+  });
+})();
+</script>
+</body>
+</html>

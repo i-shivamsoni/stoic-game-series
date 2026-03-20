@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>The Cosmic View — Perspective & Death</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f1a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+#wrapper{position:absolute;top:50%;left:50%;width:960px;height:600px;transform-origin:center center}
+#slideshow{position:relative;width:960px;height:540px;background:#fff;overflow:hidden}
+canvas#fx{position:absolute;top:0;left:0;width:960px;height:540px;z-index:90;pointer-events:none}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;display:none;opacity:0;transition:opacity 0.4s}
+.slide.active{display:block;opacity:1}
+.slide-content{position:absolute;left:80px;width:800px;top:0;height:100%;display:flex;flex-direction:column;overflow-y:auto;padding:18px 0}
+.slide-content.vc{justify-content:safe center;align-items:center;text-align:center}
+.slide-content.vt{justify-content:flex-start;align-items:center;text-align:center}
+#footer{width:960px;height:60px;background:#1a1a2e;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #555;cursor:pointer;transition:all 0.3s}
+.dot:hover{border-color:#aaa}
+.dot.active{background:#6c5ce7;border-color:#6c5ce7}
+.dot.visited{background:rgba(108,92,231,0.35);border-color:#6c5ce7}
+#snd-btn{position:absolute;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#888;padding:8px}
+#snd-btn.on{color:#fff}
+.title-text{font-size:42px;font-weight:800;letter-spacing:-1px;color:#1a1a2e}
+.text{font-size:22px;line-height:1.5;color:#333}
+.text.s{font-size:18px}
+.text.l{font-size:28px;font-weight:700}
+.text.xl{font-size:34px;font-weight:800}
+.c-time{color:#6c5ce7}
+.c-space{color:#0984e3}
+.c-mortal{color:#e17055}
+.c-reduce{color:#00b894}
+.c-liberate{color:#f7b731}
+.c-good{color:#00b894}
+.c-bad{color:#d63031}
+.btn{display:inline-block;padding:12px 32px;border-radius:12px;font-size:20px;font-weight:700;cursor:pointer;border:2px solid #1a1a2e;background:#fff;color:#1a1a2e;transition:all 0.15s;text-align:center;line-height:1.3}
+.btn:hover{transform:scale(1.04)}
+.btn.time{background:#6c5ce7;color:#fff;border-color:#6c5ce7}
+.btn.space{background:#0984e3;color:#fff;border-color:#0984e3}
+.btn.mortal{background:#e17055;color:#fff;border-color:#e17055}
+.btn.reduce{background:#00b894;color:#fff;border-color:#00b894}
+.btn.liberate{background:#f7b731;color:#fff;border-color:#f7b731}
+.btn.sm{font-size:18px;padding:8px 24px}
+.btn.xs{font-size:15px;padding:6px 18px}
+.btn.disabled{opacity:0.4;pointer-events:none}
+.fi{animation:fadeUp 0.5s ease forwards}
+.d1{animation-delay:0.25s;opacity:0}
+.d2{animation-delay:0.5s;opacity:0}
+.d3{animation-delay:0.75s;opacity:0}
+.d4{animation-delay:1s;opacity:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.sc-card{background:#f8f9fa;border:2px solid #ddd;border-radius:12px;padding:14px 18px;cursor:pointer;transition:all 0.2s;text-align:left;font-size:16px;line-height:1.4}
+.sc-card:hover{border-color:#6c5ce7;background:#f0efff}
+.sc-card.correct{border-color:#00b894;background:#e6fff9}
+.sc-card.wrong{border-color:#d63031;background:#ffe6e6}
+.sc-card.picked{border-width:3px}
+.reveal-card{position:relative;background:#f8f9fa;border:2px solid #ddd;border-radius:12px;padding:16px;cursor:pointer;transition:all 0.3s;overflow:hidden}
+.reveal-card:hover{border-color:#00b894}
+.reveal-card .glamour{transition:opacity 0.4s}
+.reveal-card .literal{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;padding:16px;background:#e6fff9;opacity:0;transition:opacity 0.4s;font-size:15px;color:#00b894;font-weight:600}
+.reveal-card.revealed .glamour{opacity:0.3;text-decoration:line-through}
+.reveal-card.revealed .literal{opacity:1}
+input[type=range]{width:100%;height:8px;-webkit-appearance:none;appearance:none;background:linear-gradient(to right,#f7b731,#6c5ce7,#0984e3,#1a1a2e);border-radius:4px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #6c5ce7;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.2)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #6c5ce7;cursor:pointer}
+.zoom-text{transition:all 0.3s ease;display:inline-block}
+.mask-card{background:#f8f9fa;border:2px solid #e17055;border-radius:14px;padding:18px;cursor:pointer;transition:all 0.3s;text-align:center}
+.mask-card:hover{border-color:#00b894;transform:scale(1.02)}
+.mask-card.turned{border-color:#00b894;background:#e6fff9}
+.life-bar{height:24px;border-radius:12px;overflow:hidden;background:#f0f0f0;position:relative}
+.life-bar .fill{height:100%;border-radius:12px;transition:width 0.8s}
+</style>
+</head>
+<body>
+<div id="wrapper">
+<div id="slideshow" role="main"><canvas id="fx" width="960" height="540"></canvas></div>
+<div id="footer" role="navigation"><button id="snd-btn" class="on">&#x1F50A;</button></div>
+</div>
+<script>
+(function(){
+'use strict';
+var wrapper=document.getElementById('wrapper');
+function resize(){var vw=window.innerWidth,vh=window.innerHeight;var s=Math.min(vw/960,vh/600);wrapper.style.transform='translate(-50%,-50%) scale('+s+')';}
+window.addEventListener('resize',resize);resize();
+
+/* ---- audio ---- */
+var audioCtx=null,soundOn=true;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,d,t,v){if(!soundOn||!audioCtx)return;var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=v||0.08;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}
+function sfxClick(){playTone(600,0.08,'square',0.06);}
+function sfxGood(){playTone(523,0.15);setTimeout(function(){playTone(659,0.15);},120);setTimeout(function(){playTone(784,0.15);},240);}
+function sfxBad(){playTone(300,0.2,'sawtooth',0.06);setTimeout(function(){playTone(200,0.25,'sawtooth',0.06);},100);}
+function sfxSlide(){playTone(350,0.12,'triangle',0.05);}
+function sfxReveal(){playTone(440,0.12);setTimeout(function(){playTone(554,0.12);},100);}
+function sfxZoom(){playTone(220,0.15,'triangle',0.05);setTimeout(function(){playTone(330,0.1,'triangle',0.04);},80);}
+var sndBtn=document.getElementById('snd-btn');
+sndBtn.addEventListener('click',function(){soundOn=!soundOn;sndBtn.textContent=soundOn?'\u{1F50A}':'\u{1F507}';sndBtn.classList.toggle('on',soundOn);});
+
+/* ---- canvas fx ---- */
+var fxCanvas=document.getElementById('fx'),fxCtx=fxCanvas.getContext('2d');
+var particles=[];
+function spawnParticles(x,y,color,count){for(var i=0;i<(count||20);i++){var a=Math.random()*Math.PI*2,sp=1+Math.random()*3;particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:0.015+Math.random()*0.02,size:2+Math.random()*4,color:color});}}
+var wipeProg=-1,wipeDir=1,wipeCallback=null;
+function startWipe(cb){wipeProg=0;wipeDir=1;wipeCallback=cb;}
+var lastFrame=0;
+function fxLoop(ts){requestAnimationFrame(fxLoop);var dt=Math.min((ts-lastFrame)/16.67,3);lastFrame=ts;fxCtx.clearRect(0,0,960,540);
+particles.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.08*dt;p.life-=p.decay*dt;if(p.life>0){fxCtx.globalAlpha=p.life;fxCtx.fillStyle=p.color;fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();}});
+fxCtx.globalAlpha=1;particles=particles.filter(function(p){return p.life>0;});
+if(wipeProg>=0){var w=960;if(wipeDir===1){wipeProg+=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(0,0,w*Math.min(wipeProg,1),540);if(wipeProg>=1){wipeDir=-1;if(wipeCallback){wipeCallback();wipeCallback=null;}}}else{wipeProg-=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(w*(1-Math.max(wipeProg,0)),0,w*Math.max(wipeProg,0),540);if(wipeProg<=0)wipeProg=-1;}}}
+requestAnimationFrame(fxLoop);
+
+/* ---- state ---- */
+var _={currentSlide:0,maxVisited:0,
+zoomScore:0,zoomTotal:0,
+reduceScore:0,reduceTotal:0,
+deathScore:0,deathTotal:0,
+toolkitScore:0,toolkitTotal:0,
+practiceScore:0,practiceTotal:0,
+testScore:0,testTotal:0,
+favQuote:''};
+
+/* ---- DOM helpers ---- */
+var $=function(s,c){return(c||document).querySelector(s);};
+var $$=function(s,c){return[].slice.call((c||document).querySelectorAll(s));};
+var slideshow=$('#slideshow'),footer=$('#footer'),SLIDES=[];
+function mk(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+function freshBtn(id,par){var old=$('#'+id,par);if(!old)return null;var n=old.cloneNode(true);old.parentNode.replaceChild(n,old);return n;}
+
+/* ---- slide engine ---- */
+function goTo(i,skip){if(i<0||i>=SLIDES.length)return;var prev=_.currentSlide;_.currentSlide=i;if(i>_.maxVisited)_.maxVisited=i;
+function doSwitch(){$$('.slide',slideshow).forEach(function(s){s.classList.remove('active');});var sl=SLIDES[i];
+if(!sl.el){sl.el=mk('div','slide');sl.el.setAttribute('role','region');sl.el.setAttribute('aria-label','Slide '+(i+1));slideshow.appendChild(sl.el);sl.build(sl.el);}
+sl.el.classList.add('active');if(sl.onShow)sl.onShow(sl.el);updateDots();sfxSlide();}
+if(skip||prev===i)doSwitch();else startWipe(doSwitch);}
+function next(){goTo(_.currentSlide+1);}
+window._next=next;window.goTo=goTo;window.sfxClick=sfxClick;
+
+document.addEventListener('keydown',function(e){initAudio();
+if(e.key==='ArrowRight'||e.key===' '||e.key==='Enter'){var sl=SLIDES[_.currentSlide];if(!sl||!sl.el)return;var btns=$$('.btn:not(.disabled)',sl.el);var b=btns[btns.length-1];if(b){b.click();e.preventDefault();}}
+if(e.key==='ArrowLeft'){if(_.currentSlide>0)goTo(_.currentSlide-1);}});
+document.addEventListener('click',function(){initAudio();},{once:true});
+document.addEventListener('touchstart',function(){initAudio();},{once:true});
+
+function buildDots(){$$('.dot',footer).forEach(function(d){d.remove();});SLIDES.forEach(function(_s,i){var d=mk('div','dot');d.setAttribute('aria-label','Go to slide '+(i+1));d.setAttribute('role','button');d.addEventListener('click',function(){sfxClick();goTo(i);});footer.insertBefore(d,sndBtn);});}
+function updateDots(){$$('.dot',footer).forEach(function(d,i){d.className='dot'+(i===_.currentSlide?' active':'')+(i<=_.maxVisited&&i!==_.currentSlide?' visited':'');});}
+
+/* ---- SVG helpers ---- */
+function svgTelescope(w,h){
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<line x1="100" y1="180" x2="70" y2="200" stroke="#6c5ce7" stroke-width="3" stroke-linecap="round"/>'+
+'<line x1="100" y1="180" x2="130" y2="200" stroke="#6c5ce7" stroke-width="3" stroke-linecap="round"/>'+
+'<line x1="100" y1="180" x2="100" y2="120" stroke="#6c5ce7" stroke-width="4" stroke-linecap="round"/>'+
+'<rect x="60" y="80" width="100" height="40" rx="8" fill="#e8e4ff" stroke="#6c5ce7" stroke-width="3" transform="rotate(-15 110 100)"/>'+
+'<circle cx="55" cy="95" r="22" fill="#d4cfff" stroke="#6c5ce7" stroke-width="3" transform="rotate(-15 55 95)"/>'+
+'<circle cx="55" cy="95" r="12" fill="#6c5ce7" opacity="0.3" transform="rotate(-15 55 95)"/>'+
+'<circle cx="170" cy="70" r="6" fill="#f7b731" opacity="0.7"/>'+
+'<circle cx="150" cy="50" r="3" fill="#f7b731" opacity="0.5"/>'+
+'<circle cx="180" cy="55" r="4" fill="#f7b731" opacity="0.6"/>'+
+'<circle cx="140" cy="35" r="2" fill="#0984e3" opacity="0.5"/>'+
+'<circle cx="160" cy="40" r="2.5" fill="#0984e3" opacity="0.4"/>'+
+'</svg>';
+}
+
+function svgZoomRings(w,h,level){
+var op=Math.max(0.1,1-level*0.8);
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<circle cx="100" cy="100" r="90" stroke="#1a1a2e" stroke-width="1" opacity="0.15"/>'+
+'<circle cx="100" cy="100" r="70" stroke="#0984e3" stroke-width="1.5" opacity="0.2"/>'+
+'<circle cx="100" cy="100" r="50" stroke="#6c5ce7" stroke-width="2" opacity="0.3"/>'+
+'<circle cx="100" cy="100" r="30" stroke="#e17055" stroke-width="2" opacity="0.5"/>'+
+'<circle cx="100" cy="100" r="'+Math.max(3,15*(1-level))+'" fill="#f7b731" opacity="'+op+'"/>'+
+'<text x="100" y="'+(105+level*0)+'" text-anchor="middle" font-size="'+Math.max(6,14*(1-level))+'" font-weight="700" fill="#1a1a2e" opacity="'+op+'">YOU</text>'+
+'</svg>';
+}
+
+function svgDeathMask(w,h,turned){
+var fc=turned?'#e6fff9':'#ffe6e6';
+var sc=turned?'#00b894':'#e17055';
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 160 200" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<ellipse cx="80" cy="90" rx="60" ry="75" fill="'+fc+'" stroke="'+sc+'" stroke-width="3"/>'+
+(turned?
+'<circle cx="60" cy="70" r="10" fill="#00b894" opacity="0.4"/><circle cx="100" cy="70" r="10" fill="#00b894" opacity="0.4"/>'+
+'<path d="M55 115 Q80 135 105 115" stroke="#00b894" stroke-width="3" fill="none" stroke-linecap="round"/>'
+:
+'<ellipse cx="60" cy="70" rx="10" ry="14" fill="#1a1a2e" opacity="0.7"/><ellipse cx="100" cy="70" rx="10" ry="14" fill="#1a1a2e" opacity="0.7"/>'+
+'<ellipse cx="80" cy="100" rx="6" ry="8" fill="#1a1a2e" opacity="0.5"/>'+
+'<path d="M55 125 L65 120 L75 125 L85 120 L95 125 L105 120" stroke="#1a1a2e" stroke-width="2" fill="none"/>'
+)+
+'</svg>';
+}
+
+/* ================================================================
+   SLIDES
+   ================================================================ */
+
+// ---- 0: TITLE ----
+SLIDES.push({build:function(el){el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgTelescope(140,140)+'</div>'+
+'<div class="title-text fi d1">The Cosmic View</div>'+
+'<div class="text s fi d2" style="margin-top:8px;font-style:italic;max-width:540px">"You will clear ample space by comprehending<br>the <span class="c-time">scale of the universe</span> in your mind."</div>'+
+'<div class="text s fi d3" style="margin-top:4px;color:#999;font-size:14px">\u2014 Marcus Aurelius, Meditations 9.32</div>'+
+'<div class="fi d4" style="margin-top:22px"><button class="btn time" onclick="sfxClick();_next()">look through the telescope</button></div>'+
+'</div>';}});
+
+// ---- 1: YOUR DEFAULT LENS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">Your Default Lens</div>'+
+'<div class="text s fi d1" style="margin-top:14px;max-width:620px">Right now, your everyday worries feel <b>enormous</b>. That\'s because you\'re seeing them from the inside.</div>'+
+'<div class="fi d2" style="margin-top:20px" id="worry-area"></div>'+
+'<div class="fi d3" style="margin-top:16px"><button class="btn time sm" onclick="sfxClick();_next()">what if you could zoom out? \u2192</button></div>'+
+'</div>';},
+onShow:function(el){
+var area=$('#worry-area',el);
+var worries=['A harsh email from your boss','Running late for a meeting','A friend who hasn\'t called back','Your savings aren\'t growing fast enough'];
+area.innerHTML='';
+worries.forEach(function(w,i){
+var d=mk('div','','<div style="font-size:'+(28-i*2)+'px;font-weight:700;color:#d63031;padding:8px 20px;background:#ffe6e6;border-radius:10px;margin:6px 0;display:inline-block;animation:fadeUp 0.5s ease '+(i*0.2)+'s both">'+w+'</div>');
+d.style.textAlign='center';area.appendChild(d);
+});}});
+
+// ---- 2: THE ZOOM ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">The Zoom Slider</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:680px">Drag the slider to zoom out. Watch what happens to your worry.</div>'+
+'<div class="fi d2" style="margin-top:16px;width:100%;max-width:680px" id="zoom-area"></div></div>';},
+onShow:function(el){
+var area=$('#zoom-area',el);
+var worry='My boss criticized my report';
+area.innerHTML='<div style="text-align:center;margin-bottom:16px" id="zoom-rings">'+svgZoomRings(160,160,0)+'</div>'+
+'<div style="text-align:center;margin-bottom:20px"><span id="zoom-worry" class="zoom-text" style="font-size:26px;font-weight:700;color:#d63031">'+worry+'</span></div>'+
+'<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">'+
+'<span style="font-size:13px;color:#f7b731;font-weight:700;white-space:nowrap">Personal</span>'+
+'<input type="range" id="zoom-slider" min="0" max="100" value="0"/>'+
+'<span style="font-size:13px;color:#1a1a2e;font-weight:700;white-space:nowrap">Cosmic</span></div>'+
+'<div id="zoom-label" style="text-align:center;font-size:14px;color:#888;margin-top:4px">Your current view</div>'+
+'<div id="zoom-next" style="text-align:center;margin-top:16px"></div>';
+var levels=[
+{text:worry,size:26,color:'#d63031',label:'Your current view'},
+{text:'One person\'s reaction to one document on one day',size:22,color:'#e17055',label:'Zooming out a little...'},
+{text:'A brief tension in one office among millions',size:18,color:'#6c5ce7',label:'The city view'},
+{text:'A tiny perturbation in one species on a small planet',size:15,color:'#0984e3',label:'The planetary view'},
+{text:'A fleeting neural event in a pale blue dot orbiting an ordinary star',size:13,color:'#1a1a2e',label:'The cosmic view'}
+];
+var slider=$('#zoom-slider',area);
+var worryEl=$('#zoom-worry',area);
+var labelEl=$('#zoom-label',area);
+var ringsEl=$('#zoom-rings',area);
+var nextEl=$('#zoom-next',area);
+var shown=false;
+slider.addEventListener('input',function(){
+var v=parseInt(this.value);
+var li=Math.min(Math.floor(v/25),4);
+var lv=levels[li];
+worryEl.textContent=lv.text;
+worryEl.style.fontSize=lv.size+'px';
+worryEl.style.color=lv.color;
+labelEl.textContent=lv.label;
+ringsEl.innerHTML=svgZoomRings(160,160,v/100);
+if(v>=90&&!shown){shown=true;sfxGood();spawnParticles(480,200,'#6c5ce7',20);
+nextEl.innerHTML='<div class="text s" style="margin-bottom:8px;color:#00b894;font-weight:600">The problem didn\'t change. Your perspective did.</div>'+
+'<button class="btn time sm" onclick="sfxClick();_next()">the time telescope \u2192</button>';}
+sfxZoom();
+});}});
+
+// ---- 3: THE TIME TELESCOPE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">The Time Telescope</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:680px"><i>"Imagine the vast abyss of time, and think of the entire universe; then compare what we call a human lifetime to that immensity."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="time-area"></div></div>';},
+onShow:function(el){
+var area=$('#time-area',el);
+var scales=[
+{label:'This week',span:'7 days',worry:'100%',color:'#d63031'},
+{label:'This year',span:'365 days',worry:'1.9%',color:'#e17055'},
+{label:'Your lifetime',span:'~80 years',worry:'0.024%',color:'#6c5ce7'},
+{label:'Human civilization',span:'~10,000 years',worry:'0.00019%',color:'#0984e3'},
+{label:'Age of the universe',span:'13.8 billion years',worry:'0.0000000014%',color:'#1a1a2e'}
+];
+area.innerHTML='<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">'+
+'<span style="font-size:13px;color:#f7b731;font-weight:700">Now</span>'+
+'<input type="range" id="time-slider" min="0" max="4" value="0" step="1"/>'+
+'<span style="font-size:13px;color:#1a1a2e;font-weight:700">Eternity</span></div>'+
+'<div id="time-display" style="text-align:center"></div>'+
+'<div id="time-next" style="text-align:center;margin-top:14px"></div>';
+var slider=$('#time-slider',area);
+var display=$('#time-display',area);
+var nextEl=$('#time-next',area);
+var maxReached=false;
+function render(v){
+var s=scales[v];
+var barW=v===0?100:Math.max(2,100-v*24);
+display.innerHTML='<div style="font-size:22px;font-weight:700;color:'+s.color+';margin-bottom:6px">'+s.label+'</div>'+
+'<div style="font-size:14px;color:#888;margin-bottom:12px">Time span: '+s.span+'</div>'+
+'<div style="margin-bottom:8px"><div style="font-size:13px;color:#888;text-align:left;margin-bottom:4px">Your worry as a fraction of this timescale:</div>'+
+'<div class="life-bar"><div class="fill" style="width:'+barW+'%;background:'+s.color+'"></div></div>'+
+'<div style="font-size:15px;font-weight:700;color:'+s.color+';margin-top:4px">'+s.worry+' of this time</div></div>'+
+(v>=2?'<div style="font-size:14px;color:#00b894;font-style:italic;margin-top:8px">"We live for an instant, even less than an instant." \u2014 Seneca</div>':'');
+if(v>=4&&!maxReached){maxReached=true;sfxGood();spawnParticles(480,180,'#0984e3',20);
+nextEl.innerHTML='<button class="btn time sm" onclick="sfxClick();_next()">the overhead view \u2192</button>';}}
+render(0);
+slider.addEventListener('input',function(){sfxZoom();render(parseInt(this.value));});}});
+
+// ---- 4: THE OVERHEAD VIEW ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Overhead View</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Every dot is a person with a "devastating" problem. Click any dot to peek at their crisis.</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="overhead-area"></div></div>';},
+onShow:function(el){
+var area=$('#overhead-area',el);
+var problems=[
+'Late on rent and can\'t sleep','Just got dumped via text','Missed a promotion again',
+'Car broke down on the highway','Kid failing math','Neighbor filed a noise complaint',
+'Boss yelled in front of everyone','Lost phone with all photos','Dentist found 3 cavities',
+'Flight cancelled, stuck at airport','Argument with best friend','Landlord raising rent 20%',
+'Identity stolen online','Failed the driving test','Dog needs expensive surgery'
+];
+area.innerHTML='<div style="position:relative;width:100%;height:220px;background:#f0f7ff;border-radius:14px;border:2px solid #0984e3;overflow:hidden" id="city-grid"></div>'+
+'<div id="overhead-bubble" style="margin-top:10px;text-align:center;min-height:60px"></div>'+
+'<div id="overhead-count" style="text-align:center;color:#888;font-size:14px;margin-top:4px"></div>'+
+'<div id="overhead-next" style="text-align:center;margin-top:10px"></div>';
+var grid=$('#city-grid',area);
+var bubble=$('#overhead-bubble',area);
+var countEl=$('#overhead-count',area);
+var nextEl=$('#overhead-next',area);
+var clicked=0;var seen={};
+grid.innerHTML='';
+for(var i=0;i<problems.length;i++){
+var dot=mk('div','','');
+dot.style.cssText='position:absolute;width:12px;height:12px;border-radius:50%;background:#0984e3;cursor:pointer;transition:all 0.2s;opacity:0.6;';
+dot.style.left=(10+Math.random()*85)+'%';
+dot.style.top=(10+Math.random()*80)+'%';
+dot.dataset.idx=i;
+dot.addEventListener('mouseenter',function(){this.style.transform='scale(1.8)';this.style.opacity='1';});
+dot.addEventListener('mouseleave',function(){if(!seen[this.dataset.idx])this.style.transform='scale(1)';this.style.opacity=seen[this.dataset.idx]?'1':'0.6';});
+(function(idx){
+dot.addEventListener('click',function(){
+sfxClick();
+this.style.background='#f7b731';this.style.opacity='1';
+bubble.innerHTML='<div style="background:#fff8e1;border:2px solid #f7b731;border-radius:10px;padding:10px 16px;display:inline-block;font-size:15px;color:#333"><b>Person '+(idx+1)+':</b> "'+problems[idx]+'"</div>';
+if(!seen[idx]){clicked++;seen[idx]=true;}
+countEl.textContent=clicked+'/'+problems.length+' problems seen';
+if(clicked>=5&&!nextEl.innerHTML){
+sfxReveal();
+nextEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">From above, every crisis is a tiny dot. Including yours.</div>'+
+'<button class="btn time sm" onclick="sfxClick();_next()">reduce to parts \u2192</button>';}
+});})(i);
+grid.appendChild(dot);
+}}});
+
+// ---- 5: REDUCE TO PARTS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Reduce to Parts</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Marcus Aurelius stripped glamorous things down to their literal components. <b>Click each to reduce it.</b></div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="reduce-cards"></div>'+
+'<div id="reduce-fb" class="fi d3" style="margin-top:12px"></div></div>';},
+onShow:function(el){
+var cards=$('#reduce-cards',el);
+var fb=$('#reduce-fb',el);
+fb.innerHTML='';
+var items=[
+{glamour:'A prestigious award ceremony',literal:'Humans clapping while one human holds a shaped piece of metal'},
+{glamour:'A luxury sports car',literal:'Refined minerals and petroleum products arranged to move fast on flattened rock paths'},
+{glamour:'Sexual intercourse',literal:'"Something rubbing, followed by a spasmodic expulsion of mucus" \u2014 Marcus Aurelius, Meditations 6.13'},
+{glamour:'An emperor\'s feast',literal:'"Dead fish, dead birds, dead pigs. Falernian wine is grape juice. Purple robes are sheep hair dyed with shellfish blood." \u2014 Marcus Aurelius'},
+{glamour:'Your social media following',literal:'A number on a screen representing strangers who briefly paused their scrolling'}
+];
+var revealed=0;
+cards.innerHTML='';
+items.forEach(function(it){
+var card=mk('div','reveal-card','<div class="glamour" style="font-size:17px;font-weight:600">'+it.glamour+'</div>'+
+'<div class="literal">'+it.literal+'</div>');
+card.addEventListener('click',function(){
+if(!card.classList.contains('revealed')){
+card.classList.add('revealed');revealed++;sfxReveal();_.reduceScore++;_.reduceTotal++;
+spawnParticles(480,card.offsetTop+80,'#00b894',10);
+if(revealed>=items.length){
+fb.innerHTML='<div class="text s" style="background:#e6fff9;padding:12px;border-radius:10px;border-left:4px solid #00b894">'+
+'<b>'+_.reduceScore+'/'+_.reduceTotal+'</b> reduced. This practice dissolves the false glamour that fuels desire and anxiety.</div>'+
+'<div style="margin-top:10px"><button class="btn sm reduce" onclick="sfxClick();_next()">perishability \u2192</button></div>';
+}}});
+cards.appendChild(card);
+});}});
+
+// ---- 6: PERISHABILITY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Perishability</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px"><i>"Soon the earth will cover us all. Then the earth itself will be changed."</i> \u2014 Marcus Aurelius</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="perish-area"></div></div>';},
+onShow:function(el){
+var area=$('#perish-area',el);
+var epochs=[
+{name:'The Roman Forum',year:'100 AD',status:'Center of the known world',fate:'Now a field of ruins tourists photograph'},
+{name:'The Library of Alexandria',year:'300 BC',status:'All human knowledge gathered',fate:'Burned and forgotten for centuries'},
+{name:'Ozymandias\'s Kingdom',year:'~1200 BC',status:'"Look on my works, ye mighty"',fate:'"Nothing beside remains. Round the decay, the lone and level sands stretch far away."'},
+{name:'The Seven Wonders',year:'Various',status:'Greatest achievements of humanity',fate:'Six of seven destroyed. Only the pyramids remain \u2014 and they too will crumble.'}
+];
+area.innerHTML='<div style="display:flex;flex-direction:column;gap:10px" id="perish-cards"></div>'+
+'<div id="perish-fb" style="margin-top:12px;text-align:center"></div>';
+var cardsEl=$('#perish-cards',area);
+var fbEl=$('#perish-fb',area);
+var revealed=0;
+epochs.forEach(function(ep){
+var card=mk('div','','<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#f8f9fa;border:2px solid #e17055;border-radius:12px;cursor:pointer;transition:all 0.3s" class="perish-row">'+
+'<div><div style="font-weight:700;color:#e17055">'+ep.name+' <span style="font-size:13px;color:#888">('+ep.year+')</span></div>'+
+'<div style="font-size:14px;color:#666" id="ep-status">'+ep.status+'</div></div>'+
+'<div style="font-size:13px;color:#888;font-weight:600">click to fast-forward \u23E9</div>'+
+'</div>');
+var row=$('.perish-row',card);
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+this.style.borderColor='#00b894';this.style.background='#e6fff9';
+var statusEl=$('#ep-status',card);
+statusEl.textContent=ep.fate;statusEl.style.color='#00b894';statusEl.style.fontStyle='italic';
+this.querySelector('div:last-child').textContent='\u2705 gone';
+revealed++;sfxReveal();spawnParticles(480,this.offsetTop+80,'#e17055',10);
+if(revealed>=epochs.length){
+fbEl.innerHTML='<div class="text s" style="color:#e17055;font-weight:600;margin-bottom:8px">"Whatever begins also ceases." \u2014 Seneca</div>'+
+'<button class="btn mortal sm" onclick="sfxClick();_next()">memento mori \u2192</button>';}
+});
+cardsEl.appendChild(card);
+});}});
+
+// ---- 7: MEMENTO MORI ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">Memento Mori</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:620px">Two doors. Behind one is <span class="c-bad">fear</span>. Behind the other is <span class="c-reduce">freedom</span>.</div>'+
+'<div class="fi d2" style="margin-top:20px;display:flex;gap:40px" id="door-area"></div>'+
+'<div id="door-result" class="fi d3" style="margin-top:16px;max-width:620px"></div></div>';},
+onShow:function(el){
+var doorArea=$('#door-area',el);
+var result=$('#door-result',el);
+result.innerHTML='';
+doorArea.innerHTML=
+'<div id="door-fear" style="width:140px;height:180px;background:#ffe6e6;border:3px solid #d63031;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.3s">'+
+'<div style="font-size:44px">&#x1F6AA;</div><div style="font-weight:700;color:#d63031;margin-top:8px">Death as Fear</div></div>'+
+'<div id="door-tool" style="width:140px;height:180px;background:#e6fff9;border:3px solid #00b894;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.3s">'+
+'<div style="font-size:44px">&#x1F6AA;</div><div style="font-weight:700;color:#00b894;margin-top:8px">Death as Tool</div></div>';
+var fear=freshBtn('door-fear',doorArea)||$('#door-fear',doorArea);
+var tool=freshBtn('door-tool',doorArea)||$('#door-tool',doorArea);
+fear.addEventListener('click',function(){
+sfxBad();_.deathScore+=0;_.deathTotal++;
+fear.style.background='#d63031';fear.style.color='#fff';
+fear.innerHTML='<div style="font-size:44px;opacity:0.5">&#x2205;</div><div style="font-weight:700;color:#fff;margin-top:8px">Empty.</div><div style="font-size:12px;color:#fff;opacity:0.7">Just darkness and silence.</div>';
+result.innerHTML='<div class="text s" style="color:#888">"What is death? A mask to frighten children. Turn it and examine it. See, it does not bite." \u2014 Epictetus</div>'+
+'<div style="margin-top:12px"><button class="btn mortal sm" onclick="sfxClick();_next()">turn the mask \u2192</button></div>';
+});
+tool.addEventListener('click',function(){
+sfxGood();_.deathScore++;_.deathTotal++;spawnParticles(600,220,'#00b894',20);
+tool.style.background='#00b894';
+tool.innerHTML='<div style="font-size:44px">&#x1FA9E;</div><div style="font-weight:700;color:#fff;margin-top:8px">A mirror with a clock.</div><div style="font-size:12px;color:#fff;opacity:0.9">How will you use today?</div>';
+result.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">"He who has learned to die has unlearned slavery." \u2014 Seneca</div>'+
+'<div style="margin-top:12px"><button class="btn reduce sm" onclick="sfxClick();_next()">turn the mask \u2192</button></div>';
+});}});
+
+// ---- 8: THE DEATH MASK ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Death Mask</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:600px">Click the mask to turn it. Each turn reveals a Stoic argument against fearing death.</div>'+
+'<div class="fi d2" style="margin-top:16px;cursor:pointer" id="mask-svg"></div>'+
+'<div id="mask-arg" class="fi d3" style="margin-top:12px;max-width:600px"></div>'+
+'<div id="mask-next" style="margin-top:10px"></div></div>';},
+onShow:function(el){
+var maskEl=$('#mask-svg',el);
+var argEl=$('#mask-arg',el);
+var nextEl=$('#mask-next',el);
+argEl.innerHTML='';nextEl.innerHTML='';
+var deathArgs=[
+{title:'The Unknown',text:'"No one knows whether death be not even the greatest of all blessings to man." \u2014 Plato',turned:false},
+{title:'The Painless',text:'"Death is coming to you; it would be a thing to dread if it could stay. But necessarily it either doesn\'t come, or it comes and is gone." \u2014 Seneca',turned:false},
+{title:'Before Birth',text:'"Whatever condition existed before our birth, was death. I do not remember that I was miserable before I was born." \u2014 Seneca',turned:false},
+{title:'Transformation',text:'"That which has died does not fall out of the universe. If it stays here, it also changes here." \u2014 Marcus Aurelius',turned:false}
+];
+var turn=0;
+maskEl.innerHTML=svgDeathMask(120,150,false);
+function showTurn(){
+if(turn>=deathArgs.length){
+maskEl.innerHTML=svgDeathMask(120,150,true);
+argEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">The mask has no teeth. Death is the master fear \u2014 overcome it, and lesser fears dissolve.</div>';
+nextEl.innerHTML='<button class="btn reduce sm" onclick="sfxClick();_next()">you die every day \u2192</button>';
+return;
+}
+var a=deathArgs[turn];
+maskEl.innerHTML=svgDeathMask(120,150,turn%2===1);
+argEl.innerHTML='<div style="background:#f8f9fa;border:2px solid #e17055;border-radius:10px;padding:12px 16px;text-align:left">'+
+'<div style="font-weight:700;color:#e17055;margin-bottom:4px">Turn '+(turn+1)+': '+a.title+'</div>'+
+'<div style="font-size:15px;color:#666;font-style:italic">'+a.text+'</div></div>';
+}
+showTurn();
+var btn=freshBtn('mask-svg',el)||$('#mask-svg',el);
+btn.addEventListener('click',function(){
+turn++;_.deathScore++;_.deathTotal++;sfxReveal();spawnParticles(480,180,'#e17055',12);
+showTurn();
+});}});
+
+// ---- 9: YOU DIE EVERY DAY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">You Die Every Day</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:660px"><i>"We do not suddenly fall on death, but advance toward it by slight degrees: we die every day."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:18px;width:100%;max-width:660px" id="lifeday-area"></div></div>';},
+onShow:function(el){
+var area=$('#lifeday-area',el);
+area.innerHTML='<div style="text-align:center;margin-bottom:14px"><label style="font-size:15px;color:#888">Your age: <input type="number" id="age-input" value="30" min="1" max="120" style="width:60px;padding:4px 8px;border:2px solid #6c5ce7;border-radius:6px;font-size:16px;text-align:center"></label></div>'+
+'<div id="life-vis" style="margin-bottom:12px"></div>'+
+'<div id="life-msg" style="text-align:center;margin-bottom:12px"></div>'+
+'<div id="life-next" style="text-align:center"></div>';
+var ageInput=$('#age-input',area);
+var visEl=$('#life-vis',area);
+var msgEl=$('#life-msg',area);
+var nextEl=$('#life-next',area);
+function render(){
+var age=parseInt(ageInput.value)||30;
+var lifespan=80;
+var pctUsed=Math.min(100,Math.round(age/lifespan*100));
+var pctLeft=100-pctUsed;
+visEl.innerHTML='<div class="life-bar" style="height:30px;margin-bottom:6px">'+
+'<div class="fill" style="width:'+pctUsed+'%;background:linear-gradient(to right,#ddd,#aaa);position:relative">'+
+'<span style="position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:11px;color:#666">'+pctUsed+'% lived</span></div></div>'+
+'<div style="display:flex;justify-content:space-between;font-size:13px;color:#888">'+
+'<span>Born</span><span style="color:#e17055;font-weight:700">YOU ARE HERE ('+age+')</span><span>~'+lifespan+'</span></div>';
+msgEl.innerHTML='<div class="text s" style="color:#6c5ce7;font-weight:600">'+pctUsed+'% of your days are already gone. They are dead and cannot return.</div>'+
+'<div class="text s" style="color:#00b894;margin-top:6px">How will you spend <b>today</b>?</div>';
+nextEl.innerHTML='<button class="btn mortal sm" onclick="sfxClick();_next()">quality vs. duration \u2192</button>';
+}
+render();
+ageInput.addEventListener('change',function(){sfxClick();render();});
+ageInput.addEventListener('input',function(){render();});
+}});
+
+// ---- 10: QUALITY VS DURATION ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Quality vs. Duration</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px"><i>"It is not that we have a short time to live, but that we waste a great deal of it."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="quality-area"></div></div>';},
+onShow:function(el){
+var area=$('#quality-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center">'+
+'<div style="font-weight:700;color:#e17055;margin-bottom:8px">Path A: 80 years on autopilot</div>'+
+'<div style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center" id="path-a"></div>'+
+'<div style="margin-top:6px;font-size:14px;color:#888">Attention level: <span style="color:#e17055;font-weight:700">15%</span></div></div>'+
+'<div style="flex:1;text-align:center">'+
+'<div style="font-weight:700;color:#00b894;margin-bottom:8px">Path B: 50 years fully lived</div>'+
+'<div style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center" id="path-b"></div>'+
+'<div style="margin-top:6px;font-size:14px;color:#888">Attention level: <span style="color:#00b894;font-weight:700">85%</span></div></div></div>'+
+'<div id="quality-calc" style="text-align:center;margin-bottom:12px"></div>'+
+'<div id="quality-pick" style="text-align:center;margin-bottom:10px"></div>'+
+'<div id="quality-fb" style="text-align:center"></div>';
+var pathA=$('#path-a',area);
+var pathB=$('#path-b',area);
+for(var i=0;i<80;i++){var y=mk('div','','');y.style.cssText='width:8px;height:8px;border-radius:2px;background:'+(Math.random()>0.15?'#f0f0f0':'#e17055')+';';pathA.appendChild(y);}
+for(var j=0;j<50;j++){var y2=mk('div','','');y2.style.cssText='width:8px;height:8px;border-radius:2px;background:'+(Math.random()>0.15?'#00b894':'#f0f0f0')+';';pathB.appendChild(y2);}
+$('#quality-calc',area).innerHTML='<div style="font-size:15px;color:#888">80 years \u00D7 15% = <b style="color:#e17055">12 years truly lived</b></div>'+
+'<div style="font-size:15px;color:#888">50 years \u00D7 85% = <b style="color:#00b894">42.5 years truly lived</b></div>';
+$('#quality-pick',area).innerHTML='<button class="btn xs mortal" id="pick-a">Path A: long & numb</button>'+
+' <button class="btn xs reduce" id="pick-b">Path B: short & awake</button>';
+var fb=$('#quality-fb',area);
+freshBtn('pick-a',area).addEventListener('click',function(){sfxBad();_.zoomScore+=0;_.zoomTotal++;
+fb.innerHTML='<div class="text s" style="color:#e17055">Length without attention is a long death, not a long life.</div>'+
+'<div style="margin-top:10px"><button class="btn time sm" onclick="sfxClick();_next()">perspective toolkit \u2192</button></div>';});
+freshBtn('pick-b',area).addEventListener('click',function(){sfxGood();_.zoomScore++;_.zoomTotal++;spawnParticles(480,200,'#00b894',15);
+fb.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">"The point is not how long you live, but how nobly." \u2014 Seneca</div>'+
+'<div style="margin-top:10px"><button class="btn time sm" onclick="sfxClick();_next()">perspective toolkit \u2192</button></div>';});
+}});
+
+// ---- 11: PERSPECTIVE TOOLKIT ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Perspective Toolkit</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Match each situation to the <b>best</b> Stoic perspective technique.</div>'+
+'<div id="toolkit-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#toolkit-area',el);area.innerHTML='';
+var rounds=[
+{situation:'You\'re consumed with anxiety about a presentation tomorrow.',
+techniques:[
+{name:'Time Zoom',icon:'\u{1F52D}',correct:true,explain:'In a year, this will be forgotten. In a century, you won\'t exist. Zoom out.'},
+{name:'Reduce to Parts',icon:'\u{1F50E}',correct:false,explain:'Reduction helps with desire/glamour, not so much with anxiety about future events.'},
+{name:'Overhead View',icon:'\u{1F30D}',correct:false,explain:'Could help, but the time zoom more directly addresses anxiety about a future moment.'},
+{name:'Mortality',icon:'\u{1F480}',correct:false,explain:'A bit heavy for presentation anxiety!'}]},
+{situation:'You\'re envious of a celebrity\'s glamorous lifestyle.',
+techniques:[
+{name:'Time Zoom',icon:'\u{1F52D}',correct:false,explain:'Time perspective could work, but the core issue is the false glamour.'},
+{name:'Reduce to Parts',icon:'\u{1F50E}',correct:true,explain:'Strip away the glamour: they eat, sleep, get sick, and worry \u2014 just like you.'},
+{name:'Overhead View',icon:'\u{1F30D}',correct:false,explain:'Seeing many people doesn\'t address the specific illusion of glamour.'},
+{name:'Mortality',icon:'\u{1F480}',correct:false,explain:'Effective but not the most targeted tool here.'}]},
+{situation:'You feel uniquely burdened \u2014 no one else could understand your problems.',
+techniques:[
+{name:'Time Zoom',icon:'\u{1F52D}',correct:false,explain:'Time helps with scale, but the issue is the feeling of uniqueness.'},
+{name:'Reduce to Parts',icon:'\u{1F50E}',correct:false,explain:'Reduction doesn\'t address the feeling of isolation.'},
+{name:'Overhead View',icon:'\u{1F30D}',correct:true,explain:'Every dot in the city has their own crisis. You are not uniquely burdened.'},
+{name:'Mortality',icon:'\u{1F480}',correct:false,explain:'Not the right tool for feelings of isolation.'}]},
+{situation:'You\'re paralyzed by fear, unable to take a risk on a new career.',
+techniques:[
+{name:'Time Zoom',icon:'\u{1F52D}',correct:false,explain:'Zooming out doesn\'t directly address the paralysis of fear.'},
+{name:'Reduce to Parts',icon:'\u{1F50E}',correct:false,explain:'The issue isn\'t glamour but fear-based inaction.'},
+{name:'Overhead View',icon:'\u{1F30D}',correct:false,explain:'Others\' problems don\'t directly address your fear.'},
+{name:'Mortality',icon:'\u{1F480}',correct:true,explain:'"He who has learned to die has unlearned slavery." What are you saving your one life for?'}]}
+];
+var ri=0;
+function showRound(){if(ri>=rounds.length){
+area.innerHTML='<div class="text s" style="margin-top:12px;background:#f0efff;padding:16px;border-radius:12px;border-left:4px solid #6c5ce7">'+
+'<b>Score: '+_.toolkitScore+'/'+_.toolkitTotal+'</b> \u2014 Four lenses, each suited to different distortions. The Stoic knows which telescope to reach for.</div>'+
+'<div style="margin-top:14px"><button class="btn time sm" onclick="sfxClick();_next()">the paradox \u2192</button></div>';return;}
+var r=rounds[ri];
+area.innerHTML='<div class="text s" style="text-align:left;margin-bottom:6px"><b>Scenario '+(ri+1)+'/'+rounds.length+'</b></div>'+
+'<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:left;font-size:16px">'+r.situation+'</div>'+
+'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center" id="tk-opts"></div>'+
+'<div id="tk-fb" style="margin-top:10px"></div>';
+var opts=$('#tk-opts',area);
+r.techniques.forEach(function(t){
+var card=mk('div','sc-card','<div style="text-align:center"><div style="font-size:24px">'+t.icon+'</div><div style="font-weight:700;font-size:15px">'+t.name+'</div></div>');
+card.style.flex='1';card.style.minWidth='120px';card.style.textAlign='center';
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var tt=r.techniques[ci];
+c.classList.add(tt.correct?'correct':'wrong');
+if(tt.correct)c.innerHTML+='<div style="font-size:12px;margin-top:4px;color:#00b894">\u2705 '+tt.explain+'</div>';});
+card.classList.add('picked');
+if(t.correct){_.toolkitScore++;sfxGood();spawnParticles(480,200,'#00b894',15);}else{
+card.innerHTML+='<div style="font-size:12px;margin-top:4px;color:#d63031">\u274C '+t.explain+'</div>';sfxBad();}
+_.toolkitTotal++;
+$('#tk-fb',area).innerHTML='<button class="btn xs" id="tk-next">next \u2192</button>';
+freshBtn('tk-next',area).addEventListener('click',function(){ri++;showRound();});
+});opts.appendChild(card);});}
+showRound();}});
+
+// ---- 12: THE PARADOX OF SMALLNESS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Paradox of Smallness</div>'+
+'<div class="text s fi d1" style="margin-top:12px;max-width:620px">"If everything is so small and temporary, why bother doing anything at all?"</div>'+
+'<div class="fi d2" style="margin-top:20px;display:flex;gap:20px" id="paradox-btns"></div>'+
+'<div id="paradox-fb" class="fi d3" style="margin-top:16px;max-width:620px"></div></div>';},
+onShow:function(el){
+var btns=$('#paradox-btns',el);
+var fb=$('#paradox-fb',el);
+fb.innerHTML='';
+btns.innerHTML='<button class="btn mortal" id="px-hopeless">Hopeless \u{1F614}</button>'+
+'<button class="btn reduce" id="px-liberated">Liberated \u{1F31F}</button>';
+freshBtn('px-hopeless',btns).addEventListener('click',function(){
+sfxBad();_.zoomScore+=0;_.zoomTotal++;
+fb.innerHTML='<div class="text s" style="color:#e17055;margin-bottom:8px">That\'s the nihilist\'s reading. But Marcus Aurelius \u2014 the most "cosmic" of Stoics \u2014 was also the <b>most active emperor Rome ever had</b>.</div>'+
+'<div class="text s" style="color:#00b894;font-weight:600">"It must be remembered that Marcus Aurelius was the most thoroughly human and practical of all the good emperors." \u2014 de Quincey</div>'+
+'<div style="margin-top:12px"><button class="btn time sm" onclick="sfxClick();_next()">Marcus in the field \u2192</button></div>';});
+freshBtn('px-liberated',btns).addEventListener('click',function(){
+sfxGood();_.zoomScore++;_.zoomTotal++;spawnParticles(480,180,'#f7b731',20);
+fb.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">Exactly. If nothing lasts, you\'re free to act well <b>right now</b> without clinging to outcomes.</div>'+
+'<div class="text s">Marcus Aurelius wrote more about cosmic insignificance than any Stoic \u2014 and was the most active, compassionate emperor of his era. The cosmic view doesn\'t lead to passivity. It leads to <span class="c-liberate">freedom</span>.</div>'+
+'<div style="margin-top:12px"><button class="btn time sm" onclick="sfxClick();_next()">Marcus in the field \u2192</button></div>';});
+}});
+
+// ---- 13: MARCUS IN THE FIELD ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Marcus in the Field</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Marcus wrote the <i>Meditations</i> while leading Rome through wars, plague, and betrayal. Click each to see what he was doing when he wrote these words.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="marcus-area"></div>'+
+'<div id="marcus-next" style="margin-top:12px;text-align:center"></div></div>';},
+onShow:function(el){
+var area=$('#marcus-area',el);
+var nextEl=$('#marcus-next',el);
+nextEl.innerHTML='';
+var quotes=[
+{quote:'"The universe is change; our life is what our thoughts make it."',context:'Written during the Marcomannic Wars, leading 100,000 soldiers on the frozen Danube frontier.',book:'Meditations 4.3'},
+{quote:'"How small a part of the boundless and unfathomable time is assigned to every man!"',context:'Written while governing an empire of 70 million people through the Antonine Plague that killed 5 million.',book:'Meditations 6.15'},
+{quote:'"Soon the earth will cover us all. Then the earth itself will be changed."',context:'Written after the betrayal and revolt of his trusted general Avidius Cassius \u2014 whom Marcus forgave.',book:'Meditations 9.28'}
+];
+var revealed=0;
+area.innerHTML='';
+quotes.forEach(function(q){
+var card=mk('div','','<div style="padding:14px 18px;background:#f8f9fa;border:2px solid #6c5ce7;border-radius:12px;cursor:pointer;transition:all 0.3s" class="marcus-row">'+
+'<div style="font-style:italic;color:#6c5ce7;font-weight:600">'+q.quote+'</div>'+
+'<div style="font-size:13px;color:#888;margin-top:2px">'+q.book+' \u2014 click to reveal context</div>'+
+'<div class="marcus-ctx" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #ddd;font-size:14px;color:#e17055;font-weight:600"></div></div>');
+var row=$('.marcus-row',card);
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+var ctx=$('.marcus-ctx',card);
+ctx.style.display='block';ctx.textContent=q.context;
+this.style.borderColor='#f7b731';this.style.background='#fff8e1';
+revealed++;sfxReveal();spawnParticles(480,this.offsetTop+80,'#f7b731',10);
+if(revealed>=quotes.length){
+nextEl.innerHTML='<div class="text s" style="color:#f7b731;font-weight:600;margin-bottom:8px">The cosmic perspective didn\'t make Marcus passive. It made him free.</div>'+
+'<button class="btn time sm" onclick="sfxClick();_next()">the final practice \u2192</button>';}
+});
+area.appendChild(card);
+});}});
+
+// ---- 14: THE PRACTICE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Four-Step Practice</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Apply all four perspective techniques to one problem. Watch it transform step by step.</div>'+
+'<div id="practice-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#practice-area',el);area.innerHTML='';
+var problem='You just found out you didn\'t get into the graduate program you\'ve been dreaming about for years.';
+var steps=[
+{technique:'Time Zoom',icon:'\u{1F52D}',question:'How will this feel in 10 years?',
+options:[
+{text:'It will define my entire life negatively',correct:false,explain:'Catastrophizing. Most rejections fade to footnotes.'},
+{text:'I probably won\'t think about it at all',correct:true,explain:'In the vast timeline, this is a blip. "Everything is small, easily changing, disappearing." \u2014 Marcus'},
+{text:'I\'ll still be devastated',correct:false,explain:'Research shows we overestimate the duration of emotional states.'}]},
+{technique:'Overhead View',icon:'\u{1F30D}',question:'What perspective does the overhead view give?',
+options:[
+{text:'Other people don\'t have real problems like mine',correct:false,explain:'Everyone\'s dot has a crisis. The overhead view reveals shared smallness.'},
+{text:'Thousands of people got similar news today, each feeling equally devastated',correct:true,explain:'You\'re not uniquely burdened. This is the human condition. Shared smallness is shared humanity.'},
+{text:'My problems are bigger than everyone else\'s',correct:false,explain:'The overhead view shows every problem is equally tiny from above.'}]},
+{technique:'Reduce to Parts',icon:'\u{1F50E}',question:'What is this event, literally?',
+options:[
+{text:'A committee of strangers selected different strangers for limited seats',correct:true,explain:'Stripped of narrative: humans sorted other humans by criteria. That\'s the literal fact.'},
+{text:'The universe is telling me I\'m not worthy',correct:false,explain:'Adding cosmic narrative to a bureaucratic process. The universe has no opinion.'},
+{text:'A personal attack on my intelligence',correct:false,explain:'The committee doesn\'t know you. They sorted applications, not souls.'}]},
+{technique:'Mortality',icon:'\u{1F480}',question:'How does mortality reframe this?',
+options:[
+{text:'Nothing matters so I shouldn\'t care',correct:false,explain:'That\'s nihilism, not Stoicism. Mortality makes things more precious, not less.'},
+{text:'Life is too short to spend mourning one closed door when other doors exist',correct:true,explain:'"We must make ready for death before we make ready for life." Use your finite time on what\'s next.'},
+{text:'I should just accept mediocrity',correct:false,explain:'Accepting mortality means living fully, not giving up.'}]}
+];
+var si=0;
+function showStep(){if(si>=steps.length){
+area.innerHTML='<div class="text s" style="margin-top:12px;background:#f0efff;padding:16px;border-radius:12px;border-left:4px solid #6c5ce7">'+
+'<b>Score: '+_.practiceScore+'/'+_.practiceTotal+'</b><br><br>'+
+'Four lenses, one problem, complete transformation. The rejection didn\'t change \u2014 <span class="c-time">you</span> did.</div>'+
+'<div style="margin-top:14px"><button class="btn time sm" onclick="sfxClick();_next()">the living moment \u2192</button></div>';return;}
+var s=steps[si];
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:10px 14px;margin-bottom:6px;text-align:left;font-size:15px;color:#888">'+problem+'</div>'+
+'<div style="font-size:14px;margin-bottom:8px"><span style="font-size:20px">'+s.icon+'</span> <b>Step '+(si+1)+'/4: '+s.technique+'</b></div>'+
+'<div class="text s" style="text-align:left;margin-bottom:8px;font-weight:600">'+s.question+'</div>'+
+'<div id="pr-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="pr-fb" style="margin-top:10px"></div>';
+var opts=$('#pr-opts',area);
+s.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var oo=s.options[ci];
+c.classList.add(oo.correct?'correct':'wrong');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(oo.correct?'#00b894':'#d63031')+'">'+(oo.correct?'\u2705 ':'\u274C ')+oo.explain+'</div>';});
+card.classList.add('picked');
+if(o.correct){_.practiceScore++;sfxGood();spawnParticles(480,200,'#6c5ce7',15);}else{sfxBad();}
+_.practiceTotal++;
+$('#pr-fb',area).innerHTML='<button class="btn xs" id="pr-next">next step \u2192</button>';
+freshBtn('pr-next',area).addEventListener('click',function(){si++;showStep();});
+});opts.appendChild(card);});}
+showStep();}});
+
+// ---- 15: THE LIVING MOMENT ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">The Living Moment</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:680px">One more zoom. This time, zoom all the way out \u2014 then come back to <b>now</b>.</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="living-area"></div></div>';},
+onShow:function(el){
+var area=$('#living-area',el);
+area.innerHTML='<div style="text-align:center;margin-bottom:16px" id="living-rings">'+svgZoomRings(140,140,0)+'</div>'+
+'<div style="text-align:center;margin-bottom:14px"><span id="living-text" style="font-size:22px;font-weight:700;color:#d63031;transition:all 0.4s">Your worries fill the world.</span></div>'+
+'<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">'+
+'<span style="font-size:13px;color:#f7b731;font-weight:700">Now</span>'+
+'<input type="range" id="living-slider" min="0" max="100" value="0"/>'+
+'<span style="font-size:13px;color:#1a1a2e;font-weight:700">Cosmic</span></div>'+
+'<div id="living-msg" style="text-align:center;margin-top:10px"></div>';
+var slider=$('#living-slider',area);
+var text=$('#living-text',area);
+var rings=$('#living-rings',area);
+var msg=$('#living-msg',area);
+var phase='out',peakReached=false,returnReached=false;
+var outTexts=[
+{v:0,t:'Your worries fill the world.',s:22,c:'#d63031'},
+{v:25,t:'One person\'s concerns in one city.',s:19,c:'#e17055'},
+{v:50,t:'A brief life on a small planet.',s:16,c:'#6c5ce7'},
+{v:75,t:'A speck in the abyss of time.',s:14,c:'#0984e3'},
+{v:100,t:'...',s:12,c:'#1a1a2e'}
+];
+slider.addEventListener('input',function(){
+var v=parseInt(this.value);
+rings.innerHTML=svgZoomRings(140,140,v/100);
+if(!peakReached){
+var idx=0;
+for(var i=outTexts.length-1;i>=0;i--){if(v>=outTexts[i].v){idx=i;break;}}
+var ot=outTexts[idx];
+text.textContent=ot.t;text.style.fontSize=ot.s+'px';text.style.color=ot.c;
+if(v>=95){peakReached=true;sfxGood();spawnParticles(480,100,'#0984e3',20);
+msg.innerHTML='<div class="text s" style="color:#0984e3;margin-bottom:8px">Now... slide back to <b>Now</b>.</div>';
+phase='back';}
+} else {
+if(v<=5&&!returnReached){returnReached=true;
+text.textContent='THIS MOMENT IS ALIVE.';text.style.fontSize='26px';text.style.color='#f7b731';
+rings.innerHTML=svgZoomRings(140,140,0);
+sfxGood();spawnParticles(480,100,'#f7b731',25);
+msg.innerHTML='<div class="text s" style="color:#f7b731;font-weight:700;margin-bottom:8px">The cosmos is vast. You are tiny. And this moment is yours.</div>'+
+'<button class="btn liberate sm" onclick="sfxClick();_next()">choose your wisdom \u2192</button>';
+} else if(!returnReached){
+var returnTexts=[
+{v:80,t:'A speck that is aware of itself.',s:14,c:'#0984e3'},
+{v:60,t:'A brief life that knows it is brief.',s:16,c:'#6c5ce7'},
+{v:40,t:'One person choosing how to live today.',s:19,c:'#00b894'},
+{v:20,t:'This moment. Golden. Unrepeatable.',s:22,c:'#f7b731'}
+];
+var idx2=0;
+for(var j=returnTexts.length-1;j>=0;j--){if(v>=returnTexts[j].v){idx2=j;break;}}
+var rt=returnTexts[Math.min(idx2,returnTexts.length-1)];
+text.textContent=rt.t;text.style.fontSize=rt.s+'px';text.style.color=rt.c;
+rings.innerHTML=svgZoomRings(140,140,v/100);
+}}
+sfxZoom();
+});}});
+
+// ---- 16: SENECA'S QUOTES ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Choose Your Wisdom</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Select the quote that resonates most with you. It will appear on your profile.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="quote-area"></div></div>';},
+onShow:function(el){
+var area=$('#quote-area',el);area.innerHTML='';
+var quotes=[
+'"You will clear ample space by comprehending the scale of the universe in your mind." \u2014 Marcus Aurelius',
+'"It is not that we have a short time to live, but that we waste a great deal of it." \u2014 Seneca',
+'"He who has learned to die has unlearned slavery." \u2014 Seneca',
+'"The universe is change; our life is what our thoughts make it." \u2014 Marcus Aurelius',
+'"Think of the life you have lived until now as over and done. See what remains as a bonus." \u2014 Marcus Aurelius'
+];
+quotes.forEach(function(q,i){
+var card=mk('div','sc-card','<div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px;cursor:pointer" id="star-'+i+'">\u2606</span><span style="font-style:italic">'+q+'</span></div>');
+card.addEventListener('click',function(){
+$$('.sc-card',area).forEach(function(c){c.classList.remove('correct');c.querySelector('span').textContent='\u2606';});
+card.classList.add('correct');
+card.querySelector('#star-'+i).textContent='\u2605';
+_.favQuote=q;sfxClick();
+if(!$('#quote-next',area)){var wrap=document.createElement('div');wrap.style.marginTop='12px';wrap.id='quote-next-wrap';wrap.innerHTML='<button class="btn sm time" id="quote-next" onclick="sfxClick();_next()">the final test \u2192</button>';area.appendChild(wrap);}
+});
+area.appendChild(card);
+});}});
+
+// ---- 17: THE STOIC TEST ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi">\u26A1 Rapid-Fire Perspective Test</div>'+
+'<div class="text s fi d1" style="margin-top:6px;max-width:700px">Which perspective technique best addresses each situation?</div>'+
+'<div id="test-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#test-area',el);area.innerHTML='';
+var items=[
+{text:'Obsessing over a typo in an email you sent',answer:'Time Zoom',color:'#6c5ce7'},
+{text:'Jealous of someone\'s Instagram life',answer:'Reduce',color:'#00b894'},
+{text:'Afraid to quit your job and try something new',answer:'Mortality',color:'#e17055'},
+{text:'Feeling like your problems are worse than everyone else\'s',answer:'Overhead',color:'#0984e3'},
+{text:'Devastated that your team lost the championship',answer:'Time Zoom',color:'#6c5ce7'},
+{text:'Awed by a celebrity\'s "perfect" wedding',answer:'Reduce',color:'#00b894'},
+{text:'Putting off an important conversation "until later"',answer:'Mortality',color:'#e17055'},
+{text:'Complaining that "nobody understands"',answer:'Overhead',color:'#0984e3'}
+];
+var ii=0,startTime=Date.now();
+function showItem(){if(ii>=items.length){
+var elapsed=((Date.now()-startTime)/1000).toFixed(1);
+area.innerHTML='<div class="text s" style="margin-top:12px;background:#f0efff;padding:16px;border-radius:12px;border-left:4px solid #6c5ce7">'+
+'<b>'+_.testScore+'/'+_.testTotal+'</b> in <b>'+elapsed+'s</b><br><br>'+
+'Four lenses for four types of distortion. The Stoic astronomer always knows which telescope to reach for.</div>'+
+'<div style="margin-top:14px"><button class="btn time sm" onclick="sfxClick();_next()">see your profile \u2192</button></div>';return;}
+var it=items[ii];
+area.innerHTML='<div style="text-align:center;margin-bottom:12px"><span style="font-size:14px;color:#888">'+(ii+1)+'/'+items.length+'</span></div>'+
+'<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:16px;padding:16px;background:#f8f9fa;border-radius:12px">'+it.text+'</div>'+
+'<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'+
+'<button class="btn xs" id="tt-time" style="background:#f0efff;border-color:#6c5ce7;color:#6c5ce7">\u{1F52D} Time Zoom</button>'+
+'<button class="btn xs" id="tt-reduce" style="background:#e6fff9;border-color:#00b894;color:#00b894">\u{1F50E} Reduce</button>'+
+'<button class="btn xs" id="tt-mortal" style="background:#fff0ec;border-color:#e17055;color:#e17055">\u{1F480} Mortality</button>'+
+'<button class="btn xs" id="tt-overhead" style="background:#f0f7ff;border-color:#0984e3;color:#0984e3">\u{1F30D} Overhead</button></div>';
+var map={'tt-time':'Time Zoom','tt-reduce':'Reduce','tt-mortal':'Mortality','tt-overhead':'Overhead'};
+Object.keys(map).forEach(function(bid){
+freshBtn(bid,area).addEventListener('click',function(){
+var picked=map[bid];
+var correct=picked===it.answer;
+if(correct){_.testScore++;sfxGood();spawnParticles(480,200,'#00b894',10);}else{sfxBad();}
+_.testTotal++;
+ii++;showItem();
+});});}
+showItem();}});
+
+// ---- 18: SUMMARY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Cosmic View Framework</div>'+
+'<div class="fi d1" style="margin-top:20px;max-width:500px">'+
+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'+
+'<div style="background:#f0efff;border:2px solid #6c5ce7;border-radius:12px;padding:14px;text-align:center">'+
+'<div style="font-size:24px">\u{1F52D}</div><div style="font-weight:700;color:#6c5ce7">Time Zoom</div>'+
+'<div style="font-size:13px;color:#888;margin-top:4px">Shrink problems by expanding timescale</div></div>'+
+'<div style="background:#f0f7ff;border:2px solid #0984e3;border-radius:12px;padding:14px;text-align:center">'+
+'<div style="font-size:24px">\u{1F30D}</div><div style="font-weight:700;color:#0984e3">Overhead View</div>'+
+'<div style="font-size:13px;color:#888;margin-top:4px">See shared humanity from above</div></div>'+
+'<div style="background:#e6fff9;border:2px solid #00b894;border-radius:12px;padding:14px;text-align:center">'+
+'<div style="font-size:24px">\u{1F50E}</div><div style="font-weight:700;color:#00b894">Reduce to Parts</div>'+
+'<div style="font-size:13px;color:#888;margin-top:4px">Strip glamour to see literal truth</div></div>'+
+'<div style="background:#fff0ec;border:2px solid #e17055;border-radius:12px;padding:14px;text-align:center">'+
+'<div style="font-size:24px">\u{1F480}</div><div style="font-weight:700;color:#e17055">Mortality</div>'+
+'<div style="font-size:13px;color:#888;margin-top:4px">Use death as a lens for living fully</div></div>'+
+'</div></div>'+
+'<div class="text s fi d2" style="margin-top:16px;max-width:520px">The Stoic astronomer uses four lenses to cut through distortion. The cosmos is vast. You are small. <span class="c-liberate">And that is your freedom.</span></div>'+
+'<div class="fi d3" style="margin-top:14px"><button class="btn sm time" onclick="sfxClick();_next()">see your profile \u2192</button></div></div>';}});
+
+// ---- 19: PROFILE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt" style="overflow-y:auto">'+
+'<div class="text l fi" style="margin-top:14px">Your Cosmic Profile</div>'+
+'<div id="profile-area" class="fi d1" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){var area=$('#profile-area',el);
+var zm=_.zoomTotal?_.zoomScore/_.zoomTotal:0;
+var rd=_.reduceTotal?_.reduceScore/_.reduceTotal:0;
+var dt=_.deathTotal?_.deathScore/_.deathTotal:0;
+var tk=_.toolkitTotal?_.toolkitScore/_.toolkitTotal:0;
+var pr=_.practiceTotal?_.practiceScore/_.practiceTotal:0;
+var tt=_.testTotal?_.testScore/_.testTotal:0;
+var overall=(zm+rd+dt+tk+pr+tt)/6;
+var profile,desc,emoji;
+if(overall>=0.75){profile='The Astronomer';emoji='\u{1F52D}';desc='You see with cosmic clarity. Time, space, mortality \u2014 you wield all four lenses with skill. The universe is vast, and you are free.';}
+else if(overall>=0.45){profile='The Stargazer';emoji='\u2B50';desc='You\'re learning to look up. Keep practicing the cosmic view \u2014 the more you zoom out, the lighter you\'ll feel.';}
+else{profile='The Groundling';emoji='\u{1F30D}';desc='Your feet are still planted in the personal view. Return to the telescope \u2014 Marcus himself practiced these perspectives daily.';}
+function bar(label,val,color){
+return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'+
+'<div style="width:120px;font-size:14px;font-weight:600;text-align:right">'+label+'</div>'+
+'<div style="flex:1;background:#f0f0f0;border-radius:10px;height:18px;overflow:hidden">'+
+'<div style="height:100%;width:'+Math.round(val*100)+'%;background:'+color+';border-radius:10px;transition:width 1s"></div></div>'+
+'<div style="width:40px;font-size:14px;font-weight:700">'+Math.round(val*100)+'%</div></div>';}
+area.innerHTML='<div style="text-align:center;margin-bottom:16px"><div style="font-size:52px">'+emoji+'</div>'+
+'<div class="text xl">'+profile+'</div>'+
+'<div class="text s" style="color:#666;max-width:500px;margin:8px auto 0">'+desc+'</div></div>'+
+'<div style="max-width:500px;margin:0 auto">'+
+bar('Zoom & Scale',zm,'#6c5ce7')+
+bar('Reduce',rd,'#00b894')+
+bar('Death & Mortality',dt,'#e17055')+
+bar('Toolkit',tk,'#0984e3')+
+bar('Practice',pr,'#f7b731')+
+bar('Rapid Test',tt,'#6c5ce7')+
+'<div style="margin-top:8px;padding-top:8px;border-top:2px solid #eee">'+bar('Overall',overall,'#1a1a2e')+'</div></div>'+
+(_.favQuote?'<div style="margin-top:14px;text-align:center;font-style:italic;color:#666;font-size:15px;max-width:450px;margin-left:auto;margin-right:auto">Your chosen wisdom:<br><span style="color:#6c5ce7;font-weight:600">'+_.favQuote+'</span></div>':'')+
+'<div style="margin-top:14px;text-align:center"><button class="btn sm time" onclick="sfxClick();_next()">credits \u2192</button></div>';}});
+
+// ---- 20: CREDITS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgTelescope(100,100)+'</div>'+
+'<div class="text l fi d1">The Cosmic View</div>'+
+'<div class="text s fi d1" style="margin-top:8px;color:#888">An explorable explanation</div>'+
+'<div class="text s fi d2" style="margin-top:18px;max-width:500px;text-align:left;color:#666;line-height:1.7">'+
+'<b>Based on:</b><br>'+
+'\u2022 <i>The Practicing Stoic</i> by Ward Farnsworth \u2014 Chapters 3 & 4<br>'+
+'\u2022 Marcus Aurelius \u2014 <i>Meditations</i><br>'+
+'\u2022 Seneca \u2014 <i>Letters</i>, <i>Consolations</i>, and <i>Natural Questions</i><br>'+
+'\u2022 Epictetus \u2014 <i>Discourses</i><br>'+
+'\u2022 Montaigne \u2014 <i>Essays</i><br><br>'+
+'<b>Inspired by:</b><br>'+
+'\u2022 Nicky Case \u2014 Explorable explanations format<br><br>'+
+'<b>Built with:</b> Vanilla HTML, CSS, JS<br>No frameworks. No dependencies. Just a browser.</div>'+
+'<div class="fi d3" style="margin-top:18px"><button class="btn sm time" onclick="goTo(0)">play again \u21BA</button></div></div>';}});
+
+/* ---- init ---- */
+buildDots();goTo(0,true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>The Stoic Forge — Emotion & Adversity</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f1a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+#wrapper{position:absolute;top:50%;left:50%;width:960px;height:600px;transform-origin:center center}
+#slideshow{position:relative;width:960px;height:540px;background:#fff;overflow:hidden}
+canvas#fx{position:absolute;top:0;left:0;width:960px;height:540px;z-index:90;pointer-events:none}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;display:none;opacity:0;transition:opacity 0.4s}
+.slide.active{display:block;opacity:1}
+.slide-content{position:absolute;left:80px;width:800px;top:0;height:100%;display:flex;flex-direction:column;overflow-y:auto;padding:18px 0}
+.slide-content.vc{justify-content:safe center;align-items:center;text-align:center}
+.slide-content.vt{justify-content:flex-start;align-items:center;text-align:center}
+#footer{width:960px;height:60px;background:#1a1a2e;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #555;cursor:pointer;transition:all 0.3s}
+.dot:hover{border-color:#aaa}
+.dot.active{background:#e17055;border-color:#e17055}
+.dot.visited{background:rgba(225,112,85,0.35);border-color:#e17055}
+#snd-btn{position:absolute;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#888;padding:8px}
+#snd-btn.on{color:#fff}
+.title-text{font-size:42px;font-weight:800;letter-spacing:-1px;color:#1a1a2e}
+.text{font-size:22px;line-height:1.5;color:#333}
+.text.s{font-size:18px}
+.text.l{font-size:28px;font-weight:700}
+.text.xl{font-size:34px;font-weight:800}
+.c-anger{color:#d63031}
+.c-fear{color:#6c5ce7}
+.c-grief{color:#0984e3}
+.c-forge{color:#e17055}
+.c-steel{color:#00b894}
+.c-gold{color:#f7b731}
+.c-good{color:#00b894}
+.c-bad{color:#d63031}
+.btn{display:inline-block;padding:12px 32px;border-radius:12px;font-size:20px;font-weight:700;cursor:pointer;border:2px solid #1a1a2e;background:#fff;color:#1a1a2e;transition:all 0.15s;text-align:center;line-height:1.3}
+.btn:hover{transform:scale(1.04)}
+.btn.anger{background:#d63031;color:#fff;border-color:#d63031}
+.btn.fear{background:#6c5ce7;color:#fff;border-color:#6c5ce7}
+.btn.grief{background:#0984e3;color:#fff;border-color:#0984e3}
+.btn.forge{background:#e17055;color:#fff;border-color:#e17055}
+.btn.steel{background:#00b894;color:#fff;border-color:#00b894}
+.btn.gold{background:#f7b731;color:#fff;border-color:#f7b731}
+.btn.sm{font-size:18px;padding:8px 24px}
+.btn.xs{font-size:15px;padding:6px 18px}
+.btn.disabled{opacity:0.4;pointer-events:none}
+.fi{animation:fadeUp 0.5s ease forwards}
+.d1{animation-delay:0.25s;opacity:0}
+.d2{animation-delay:0.5s;opacity:0}
+.d3{animation-delay:0.75s;opacity:0}
+.d4{animation-delay:1s;opacity:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.sc-card{background:#f8f9fa;border:2px solid #ddd;border-radius:12px;padding:14px 18px;cursor:pointer;transition:all 0.2s;text-align:left;font-size:16px;line-height:1.4}
+.sc-card:hover{border-color:#e17055;background:#fff0ec}
+.sc-card.correct{border-color:#00b894;background:#e6fff9}
+.sc-card.wrong{border-color:#d63031;background:#ffe6e6}
+.sc-card.picked{border-width:3px}
+.wave-bar{height:8px;border-radius:4px;background:#f0f0f0;overflow:hidden;transition:all 0.3s}
+.wave-bar .fill{height:100%;border-radius:4px;transition:width 0.5s}
+.forge-item{display:inline-block;padding:10px 18px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;border:2px solid #ddd;background:#f8f9fa;margin:4px;transition:all 0.3s}
+.forge-item:hover{border-color:#e17055;transform:scale(1.04)}
+.forge-item.forged{border-color:#00b894;background:#e6fff9;cursor:default}
+</style>
+</head>
+<body>
+<div id="wrapper">
+<div id="slideshow" role="main"><canvas id="fx" width="960" height="540"></canvas></div>
+<div id="footer" role="navigation"><button id="snd-btn" class="on">&#x1F50A;</button></div>
+</div>
+<script>
+(function(){
+'use strict';
+var wrapper=document.getElementById('wrapper');
+function resize(){var vw=window.innerWidth,vh=window.innerHeight;var s=Math.min(vw/960,vh/600);wrapper.style.transform='translate(-50%,-50%) scale('+s+')';}
+window.addEventListener('resize',resize);resize();
+
+var audioCtx=null,soundOn=true;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,d,t,v){if(!soundOn||!audioCtx)return;var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=v||0.08;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}
+function sfxClick(){playTone(600,0.08,'square',0.06);}
+function sfxGood(){playTone(523,0.15);setTimeout(function(){playTone(659,0.15);},120);setTimeout(function(){playTone(784,0.15);},240);}
+function sfxBad(){playTone(300,0.2,'sawtooth',0.06);setTimeout(function(){playTone(200,0.25,'sawtooth',0.06);},100);}
+function sfxSlide(){playTone(350,0.12,'triangle',0.05);}
+function sfxReveal(){playTone(440,0.12);setTimeout(function(){playTone(554,0.12);},100);}
+function sfxHammer(){playTone(120,0.15,'square',0.07);setTimeout(function(){playTone(180,0.1,'triangle',0.06);},80);}
+var sndBtn=document.getElementById('snd-btn');
+sndBtn.addEventListener('click',function(){soundOn=!soundOn;sndBtn.textContent=soundOn?'\u{1F50A}':'\u{1F507}';sndBtn.classList.toggle('on',soundOn);});
+
+var fxCanvas=document.getElementById('fx'),fxCtx=fxCanvas.getContext('2d');
+var particles=[];
+function spawnParticles(x,y,color,count){for(var i=0;i<(count||20);i++){var a=Math.random()*Math.PI*2,sp=1+Math.random()*3;particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:0.015+Math.random()*0.02,size:2+Math.random()*4,color:color});}}
+var wipeProg=-1,wipeDir=1,wipeCallback=null;
+function startWipe(cb){wipeProg=0;wipeDir=1;wipeCallback=cb;}
+var lastFrame=0;
+function fxLoop(ts){requestAnimationFrame(fxLoop);var dt=Math.min((ts-lastFrame)/16.67,3);lastFrame=ts;fxCtx.clearRect(0,0,960,540);
+particles.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.08*dt;p.life-=p.decay*dt;if(p.life>0){fxCtx.globalAlpha=p.life;fxCtx.fillStyle=p.color;fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();}});
+fxCtx.globalAlpha=1;particles=particles.filter(function(p){return p.life>0;});
+if(wipeProg>=0){var w=960;if(wipeDir===1){wipeProg+=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(0,0,w*Math.min(wipeProg,1),540);if(wipeProg>=1){wipeDir=-1;if(wipeCallback){wipeCallback();wipeCallback=null;}}}else{wipeProg-=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(w*(1-Math.max(wipeProg,0)),0,w*Math.max(wipeProg,0),540);if(wipeProg<=0)wipeProg=-1;}}}
+requestAnimationFrame(fxLoop);
+
+var _={currentSlide:0,maxVisited:0,
+waveScore:0,waveTotal:0,
+angerScore:0,angerTotal:0,
+fearScore:0,fearTotal:0,
+griefScore:0,griefTotal:0,
+adversityScore:0,adversityTotal:0,
+forgeScore:0,forgeTotal:0,
+favQuote:''};
+function resetGame(){_.currentSlide=0;_.maxVisited=0;_.waveScore=0;_.waveTotal=0;_.angerScore=0;_.angerTotal=0;_.fearScore=0;_.fearTotal=0;_.griefScore=0;_.griefTotal=0;_.adversityScore=0;_.adversityTotal=0;_.forgeScore=0;_.forgeTotal=0;_.favQuote='';SLIDES.forEach(function(sl){if(sl.el){sl.el.remove();sl.el=null;}});buildDots();goTo(0);}
+
+var $=function(s,c){return(c||document).querySelector(s);};
+var $$=function(s,c){return[].slice.call((c||document).querySelectorAll(s));};
+var slideshow=$('#slideshow'),footer=$('#footer'),SLIDES=[];
+function mk(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+function freshBtn(id,par){var old=$('#'+id,par);if(!old)return null;var n=old.cloneNode(true);old.parentNode.replaceChild(n,old);return n;}
+
+function goTo(i,skip){if(i<0||i>=SLIDES.length)return;var prev=_.currentSlide;_.currentSlide=i;if(i>_.maxVisited)_.maxVisited=i;
+function doSwitch(){$$('.slide',slideshow).forEach(function(s){s.classList.remove('active');});var sl=SLIDES[i];
+if(!sl.el){sl.el=mk('div','slide');sl.el.setAttribute('role','region');sl.el.setAttribute('aria-label','Slide '+(i+1));slideshow.appendChild(sl.el);sl.build(sl.el);}
+sl.el.classList.add('active');if(sl.onShow)sl.onShow(sl.el);updateDots();sfxSlide();}
+if(skip||prev===i)doSwitch();else startWipe(doSwitch);}
+function next(){goTo(_.currentSlide+1);}
+window._next=next;window.goTo=goTo;window.sfxClick=sfxClick;
+
+document.addEventListener('keydown',function(e){initAudio();
+if(e.key==='ArrowRight'||e.key===' '||e.key==='Enter'){var sl=SLIDES[_.currentSlide];if(!sl||!sl.el)return;var btns=$$('.btn:not(.disabled)',sl.el);var b=btns[btns.length-1];if(b){b.click();e.preventDefault();}}
+if(e.key==='ArrowLeft'){if(_.currentSlide>0)goTo(_.currentSlide-1);}});
+document.addEventListener('click',function(){initAudio();},{once:true});
+document.addEventListener('touchstart',function(){initAudio();},{once:true});
+
+function buildDots(){$$('.dot',footer).forEach(function(d){d.remove();});SLIDES.forEach(function(_s,i){var d=mk('div','dot');d.setAttribute('aria-label','Go to slide '+(i+1));d.setAttribute('role','button');d.addEventListener('click',function(){sfxClick();goTo(i);});footer.insertBefore(d,sndBtn);});}
+function updateDots(){$$('.dot',footer).forEach(function(d,i){d.className='dot'+(i===_.currentSlide?' active':'')+(i<=_.maxVisited&&i!==_.currentSlide?' visited':'');});}
+
+/* ---- SVG helpers ---- */
+function svgAnvil(w,h){
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 200 180" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<rect x="60" y="90" width="80" height="50" rx="6" fill="#e8e4ff" stroke="#e17055" stroke-width="3"/>'+
+'<path d="M40 90 Q100 70 160 90" fill="#ffd3c8" stroke="#e17055" stroke-width="3"/>'+
+'<rect x="85" y="140" width="30" height="30" rx="3" fill="#d4cfff" stroke="#e17055" stroke-width="2"/>'+
+'<rect x="70" y="170" width="60" height="8" rx="2" fill="#e17055"/>'+
+'<rect x="110" y="55" width="8" height="40" rx="2" fill="#888" transform="rotate(-30 114 75)"/>'+
+'<rect x="95" y="30" width="35" height="20" rx="4" fill="#aaa" stroke="#888" stroke-width="2" transform="rotate(-30 112 40)"/>'+
+'<ellipse cx="100" cy="82" rx="12" ry="6" fill="#f7b731" opacity="0.8"/>'+
+'<ellipse cx="100" cy="82" rx="6" ry="3" fill="#e17055" opacity="0.6"/>'+
+'</svg>';
+}
+
+function svgWave(w,h,big){
+var amp=big?40:12;
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 200 80" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<path d="M0 40 Q25 '+(40-amp)+' 50 40 Q75 '+(40+amp)+' 100 40 Q125 '+(40-amp)+' 150 40 Q175 '+(40+amp)+' 200 40" stroke="'+(big?'#d63031':'#0984e3')+'" stroke-width="3" fill="none"/>'+
+'<line x1="0" y1="40" x2="200" y2="40" stroke="#ddd" stroke-width="1" stroke-dasharray="4"/>'+
+'</svg>';
+}
+
+/* ================================================================
+   SLIDES
+   ================================================================ */
+
+// ---- 0: TITLE ----
+SLIDES.push({build:function(el){el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgAnvil(150,135)+'</div>'+
+'<div class="title-text fi d1">The Stoic Forge</div>'+
+'<div class="text s fi d2" style="margin-top:8px;font-style:italic;max-width:540px">"What stands in the way <span class="c-forge">becomes</span> the way."</div>'+
+'<div class="text s fi d3" style="margin-top:4px;color:#999;font-size:14px">\u2014 Marcus Aurelius, Meditations 5.20</div>'+
+'<div class="fi d4" style="margin-top:22px"><button class="btn forge" onclick="sfxClick();_next()">enter the forge</button></div>'+
+'</div>';}});
+
+// ---- 1: FEELING VS EMOTION ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Feeling vs. Emotion</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:680px">The Stoics aren\'t against feeling. They\'re against feelings that <b>unseat reason</b> and <b>depend on externals</b>.</div>'+
+'<div class="fi d2" style="margin-top:16px;width:100%;max-width:680px" id="wave-area"></div></div>';},
+onShow:function(el){
+var area=$('#wave-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center;padding:16px;background:#f0f7ff;border:2px solid #0984e3;border-radius:14px">'+
+'<div style="margin-bottom:8px">'+svgWave(160,60,false)+'</div>'+
+'<div style="font-weight:700;color:#0984e3;font-size:18px">Feeling</div>'+
+'<div style="font-size:14px;color:#666;margin-top:4px">Natural response. Doesn\'t unseat reason. Doesn\'t depend on externals.</div>'+
+'<div style="font-size:13px;color:#888;margin-top:6px;font-style:italic">"I feel sadness at this loss."</div></div>'+
+'<div style="flex:1;text-align:center;padding:16px;background:#ffe6e6;border:2px solid #d63031;border-radius:14px">'+
+'<div style="margin-bottom:8px">'+svgWave(160,60,true)+'</div>'+
+'<div style="font-weight:700;color:#d63031;font-size:18px">Emotion (tsunami)</div>'+
+'<div style="font-size:14px;color:#666;margin-top:4px">Judgment amplified. Unseats reason. Attaches to externals.</div>'+
+'<div style="font-size:13px;color:#888;margin-top:6px;font-style:italic">"This is TERRIBLE! My life is RUINED!"</div></div></div>'+
+'<div class="text s" style="margin-bottom:6px;max-width:680px"><i>"I should not be unfeeling like a statue."</i> \u2014 Epictetus</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">the physical first \u2192</button></div>';}});
+
+// ---- 2: THE PHYSICAL FIRST ----
+SLIDES.push({build:function(el){
+var insults=["You're not smart enough to understand this game.","Everyone who played this did better than you will.","Honestly? You seem like the kind of person who gives up easily.","People like you never actually change. You just read about it.","You're probably skimming. You don't really care about this."];
+var insult=insults[Math.floor(Math.random()*insults.length)];
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Physical First</div>'+
+'<div class="text s fi d1" style="margin-top:12px;max-width:620px">Seneca teaches that involuntary reactions \u2014 a flinch, a surge of anger \u2014 are <b>natural</b>. They aren\'t emotions. What you do <b>next</b> is what matters.</div>'+
+'<div class="text s fi d2" style="margin-top:6px;max-width:620px;color:#999">Read the statement below. If it provokes you \u2014 good. That is the point.</div>'+
+'<div class="fi d3" style="margin-top:18px;width:280px;min-height:120px;background:#ffe6e6;border:3px solid #d63031;border-radius:16px;display:flex;align-items:center;justify-content:center;padding:20px;cursor:pointer;transition:all 0.3s;text-align:center" id="startle-btn"><div style="font-size:18px;font-weight:700;color:#d63031;line-height:1.4">'+insult+'</div></div>'+
+'<div class="text s fi d3" style="margin-top:8px;color:#d63031;font-size:14px;font-weight:600">Did that sting? Click it.</div>'+
+'<div id="startle-result" style="margin-top:14px;max-width:620px"></div></div>';},
+onShow:function(el){
+var btn=freshBtn('startle-btn',el)||$('#startle-btn',el);
+var result=$('#startle-result',el);
+result.innerHTML='';
+btn.addEventListener('click',function(){
+sfxBad();
+btn.style.background='#d63031';btn.style.color='#fff';
+btn.innerHTML='<div style="font-size:48px">&#x1F631;</div><div style="font-size:13px;margin-top:4px;color:#ffcccc">You reacted.</div>';
+btn.style.transform='scale(1.1)';
+setTimeout(function(){btn.style.transform='scale(1)';btn.style.background='#e6fff9';btn.style.borderColor='#00b894';
+btn.innerHTML='<div style="font-size:48px">&#x1F9D8;</div><div style="font-size:13px;margin-top:4px;color:#00b894">That was Stage 1.</div>';},1000);
+spawnParticles(480,220,'#d63031',20);
+result.innerHTML='<div class="text s fi" style="color:#00b894;font-weight:600;margin-bottom:4px">You felt something. That flash of irritation? <b>Stage 1</b> \u2014 involuntary. Not a choice.</div>'+
+'<div class="text s fi d1" style="color:#555">"The courageous man will frown at sad things; he will be startled by a sudden occurrence. There is a difference between <b>an impulse of the mind</b> and <b>the mind itself</b>." \u2014 Seneca</div>'+
+'<div class="text s fi d2" style="color:#888;margin-top:6px">That insult was fake, by the way. But your body did not know that.</div>'+
+'<div class="fi d3" style="margin-top:14px"><button class="btn forge sm" onclick="sfxClick();_next()">the anger lab \u2192</button></div>';
+});}});
+
+// ---- 3: THE ANGER LAB ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Anger Lab</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Seneca identified <b>3 stages</b> of anger. You can only intervene at Stage 2. Identify the <span class="c-steel">Stoic response</span> for each scenario.</div>'+
+'<div id="anger-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#anger-area',el);area.innerHTML='';
+// Show stages first
+area.innerHTML='<div style="display:flex;gap:8px;margin-bottom:14px;align-items:stretch">'+
+'<div style="flex:1;background:#ffe6e6;border:2px solid #d63031;border-radius:10px;padding:10px;text-align:center">'+
+'<div style="font-weight:700;color:#d63031">Stage 1: Impulse</div>'+
+'<div style="font-size:13px;color:#666;margin-top:4px">Involuntary flash. Can\'t control this.</div></div>'+
+'<div style="flex:1;background:#fff8e1;border:2px solid #f7b731;border-radius:10px;padding:10px;text-align:center">'+
+'<div style="font-weight:700;color:#f7b731">Stage 2: Judgment</div>'+
+'<div style="font-size:13px;color:#666;margin-top:4px">You ADD a judgment. <b>Intervene HERE.</b></div></div>'+
+'<div style="flex:1;background:#f0f0f0;border:2px solid #888;border-radius:10px;padding:10px;text-align:center">'+
+'<div style="font-weight:700;color:#888">Stage 3: Runaway</div>'+
+'<div style="font-size:13px;color:#666;margin-top:4px">Too late. Reason lost.</div></div></div>'+
+'<div id="anger-rounds"></div>';
+var rarea=$('#anger-rounds',area);
+var rounds=[
+{situation:'Someone cuts in front of you in line.',
+options:[
+{text:'Shove them out of the way',stoic:false,explain:'Stage 3: reason gone. Violence solves nothing.'},
+{text:'Tell yourself: "This is a minor inconvenience. My peace is worth more than this position in line."',stoic:true,explain:'Stage 2 intervention. Replace the angry judgment with a proportionate one.'},
+{text:'Silently fantasize about revenge',stoic:false,explain:'Still feeding the anger. Seneca: "The best remedy for anger is delay."'}]},
+{situation:'A colleague takes credit for your work in a meeting.',
+options:[
+{text:'Interrupt and publicly accuse them',stoic:false,explain:'Stage 3 eruption. Public confrontation rarely achieves justice.'},
+{text:'Decide they\'re your enemy and plot retaliation',stoic:false,explain:'Nursing the anger makes it grow. "How much more harm the anger itself does than the wrong." \u2014 Seneca'},
+{text:'Note the facts calmly. Address it privately later with evidence.',stoic:true,explain:'Delay + proportionate action. The Stoic acts from reason, not rage.'}]},
+{situation:'Someone insults your intelligence in front of friends.',
+options:[
+{text:'"Their opinion of my intelligence is not up to me. My response is."',stoic:true,explain:'Classic Stoic reframe. The insult only lands if you accept the judgment it offers.'},
+{text:'Fire back a sharper insult',stoic:false,explain:'"Responding to anger with anger is like throwing fuel on fire." The second anger is worse than the first.'},
+{text:'Leave immediately and cut them off forever',stoic:false,explain:'Avoidance driven by hurt ego, not reason. Marcus recommends "friendly avoidance," not wounded flight.'}]}
+];
+var ri=0;
+function showRound(){if(ri>=rounds.length){
+rarea.innerHTML='<div class="text s" style="margin-top:8px;background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.angerScore+'/'+_.angerTotal+'</b> \u2014 "The best remedy for anger is delay." \u2014 Seneca. Intervene at Stage 2, before reason is lost.</div>'+
+'<div style="margin-top:12px"><button class="btn forge sm" onclick="sfxClick();_next()">the delay tactic \u2192</button></div>';return;}
+var r=rounds[ri];
+rarea.innerHTML='<div class="text s" style="text-align:left;margin-bottom:6px"><b>Scenario '+(ri+1)+'/'+rounds.length+'</b></div>'+
+'<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left;font-size:16px">'+r.situation+'</div>'+
+'<div id="ag-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="ag-fb" style="margin-top:8px"></div>';
+var opts=$('#ag-opts',rarea);
+r.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var oo=r.options[ci];
+c.classList.add(oo.stoic?'correct':'wrong');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(oo.stoic?'#00b894':'#d63031')+'">'+(oo.stoic?'\u2705 ':'\u274C ')+oo.explain+'</div>';});
+card.classList.add('picked');
+if(o.stoic){_.angerScore++;sfxGood();spawnParticles(480,200,'#00b894',15);}else{sfxBad();}
+_.angerTotal++;
+$('#ag-fb',rarea).innerHTML='<button class="btn xs" id="ag-next">next \u2192</button>';
+freshBtn('ag-next',rarea).addEventListener('click',function(){ri++;showRound();});
+});opts.appendChild(card);});}
+showRound();}});
+
+// ---- 4: THE DELAY TACTIC ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Delay Tactic</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px">Angry words will flash below. <b>Do NOT click</b> for 5 seconds. Just watch them. The delay IS the technique.</div>'+
+'<div class="fi d2" style="margin-top:20px;width:100%;max-width:620px" id="delay-area"></div></div>';},
+onShow:function(el){
+var area=$('#delay-area',el);
+var words=["You're wasting your time with this.","You'll quit this game like you quit everything else.","Nobody actually changes. Especially not you.","You're not disciplined enough for Stoicism.","Be honest — you're just pretending to care.","Everyone else got this faster than you.","You don't have what it takes.","Deep down you know this won't stick."];
+var timer=5,clickedEarly=false,done=false,interval=null;
+area.innerHTML='<div id="delay-words" style="min-height:60px;text-align:center;margin-bottom:12px"></div>'+
+'<div id="delay-timer" style="font-size:32px;font-weight:800;color:#d63031;text-align:center">5</div>'+
+'<div id="delay-bar" style="margin:10px auto;max-width:300px"><div class="wave-bar"><div class="fill" id="delay-fill" style="width:100%;background:#d63031"></div></div></div>'+
+'<div id="delay-result" style="text-align:center;margin-top:12px"></div>';
+var wordsEl=$('#delay-words',area);
+var timerEl=$('#delay-timer',area);
+var fillEl=$('#delay-fill',area);
+var resultEl=$('#delay-result',area);
+var wi=0;
+function flashWord(){
+if(done)return;
+var w=words[wi%words.length];wi++;
+var span=mk('span','','<span style="display:inline-block;padding:6px 14px;background:#ffe6e6;border:2px solid #d63031;border-radius:8px;font-weight:700;color:#d63031;font-size:18px;margin:3px;cursor:pointer;animation:fadeUp 0.3s ease forwards" class="angry-word">'+w+'</span>');
+wordsEl.appendChild(span);
+span.querySelector('.angry-word').addEventListener('click',function(){
+if(!done&&!clickedEarly){
+clickedEarly=true;sfxBad();
+resultEl.innerHTML='<div class="text s" style="color:#d63031;font-weight:600">You clicked! The anger caught you. Seneca says: "The best remedy is delay." Try to wait next time.</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">fear dissection \u2192</button></div>';
+_.waveScore+=0;_.waveTotal++;done=true;clearInterval(interval);}
+});
+}
+flashWord();
+interval=setInterval(function(){
+if(done)return;
+flashWord();
+timer--;
+timerEl.textContent=timer;
+fillEl.style.width=(timer/5*100)+'%';
+if(timer<=0){
+done=true;clearInterval(interval);
+timerEl.textContent='0';timerEl.style.color='#00b894';
+fillEl.style.background='#00b894';
+wordsEl.querySelectorAll('.angry-word').forEach(function(w){w.style.opacity='0.3';w.style.color='#888';w.style.borderColor='#ddd';});
+sfxGood();spawnParticles(480,200,'#00b894',20);
+_.waveScore++;_.waveTotal++;
+resultEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">You waited. The words lost their power. That\'s the Stoic delay.</div>'+
+'<div class="text s" style="font-style:italic;color:#888;margin-top:6px">"Postpone everything when you are angry." \u2014 Seneca</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">fear dissection \u2192</button></div>';
+}},1000);}});
+
+// ---- 5: FEAR DISSECTION ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Fear Dissection</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Fear is a locked box. Open it and decompose: <b>probability</b>, <b>severity</b>, <b>what\'s controllable</b>. The box shrinks.</div>'+
+'<div id="fear-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#fear-area',el);area.innerHTML='';
+var fears=[
+{fear:'Public speaking at a conference',
+qs:[{q:'Probability of total disaster?',a:'Low \u2014 most talks go fine, audiences are sympathetic',wrong:'Certain \u2014 I will definitely freeze and be humiliated'},
+{q:'Worst realistic outcome?',a:'You stumble on a few words. Nobody remembers by lunch.',wrong:'Career destroyed, permanently branded as incompetent'},
+{q:'What IS in your control?',a:'Preparation, practice, accepting imperfection',wrong:'The audience\'s reaction and judgment of me'}]},
+{fear:'Losing your job unexpectedly',
+qs:[{q:'Probability right now?',a:'Unknown \u2014 worrying doesn\'t change the probability',wrong:'100% \u2014 I can feel it coming'},
+{q:'Worst realistic outcome?',a:'Financial stress for a period. New job eventually. Millions have survived this.',wrong:'Permanent ruin, homelessness, everyone will pity me'},
+{q:'What IS in your control?',a:'Skills, savings, network, attitude toward the search',wrong:'Whether the company keeps me or not'}]}
+];
+var fi=0;
+function showFear(){if(fi>=fears.length){
+area.innerHTML='<div class="text s" style="background:#f0efff;padding:14px;border-radius:12px;border-left:4px solid #6c5ce7">'+
+'<b>'+_.fearScore+'/'+_.fearTotal+'</b> \u2014 Fear is always larger when it\'s locked. Open the box, examine each part, and it shrinks to manageable size.</div>'+
+'<div style="margin-top:12px"><button class="btn fear sm" onclick="sfxClick();_next()">grief and the Stoic \u2192</button></div>';return;}
+var f=fears[fi];
+var qi=0;
+function showQ(){if(qi>=f.qs.length){fi++;showFear();return;}
+var q=f.qs[qi];
+area.innerHTML='<div style="background:#f0efff;border:2px solid #6c5ce7;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:left">'+
+'<div style="font-weight:700;color:#6c5ce7;font-size:15px">Fear: '+f.fear+'</div>'+
+'<div style="font-size:14px;color:#888;margin-top:2px">Question '+(qi+1)+'/'+f.qs.length+'</div></div>'+
+'<div class="text s" style="text-align:left;margin-bottom:8px;font-weight:600">'+q.q+'</div>'+
+'<div style="display:flex;flex-direction:column;gap:8px" id="fq-opts"></div><div id="fq-fb" style="margin-top:8px"></div>';
+var opts=$('#fq-opts',area);
+var answers=[{text:q.a,correct:true},{text:q.wrong,correct:false}];
+if(Math.random()>0.5)answers.reverse();
+answers.forEach(function(a){
+var card=mk('div','sc-card',a.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){c.classList.add(answers[ci].correct?'correct':'wrong');});
+card.classList.add('picked');
+if(a.correct){_.fearScore++;sfxGood();spawnParticles(480,200,'#6c5ce7',12);}else{sfxBad();}
+_.fearTotal++;
+$('#fq-fb',area).innerHTML='<button class="btn xs" id="fq-next">'+(qi<f.qs.length-1?'next question':'next fear')+' \u2192</button>';
+freshBtn('fq-next',area).addEventListener('click',function(){qi++;showQ();});
+});opts.appendChild(card);});}
+showQ();}
+showFear();}});
+
+// ---- 6: GRIEF AND THE STOIC ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Grief and the Stoic</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Grief is natural. The Stoic doesn\'t eliminate it \u2014 they avoid <b>inflating</b> it with unhelpful self-talk.</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="grief-area"></div></div>';},
+onShow:function(el){
+var area=$('#grief-area',el);area.innerHTML='';
+var statements=[
+{text:'"This always happens to me. Nothing good ever lasts."',helpful:false,explain:'Overgeneralization inflates grief beyond this moment. This IS terrible \u2014 but it isn\'t everything.'},
+{text:'"I will allow myself to feel this fully, knowing it will change with time."',helpful:true,explain:'Accepting the wave without adding to it. Grief flows through; self-pity pools.'},
+{text:'"I should be over this by now. Something is wrong with me."',helpful:false,explain:'Adding shame to grief doubles the burden. "Grief has its natural measure." \u2014 Seneca'},
+{text:'"They would want me to continue living well."',helpful:true,explain:'Redirecting grief toward action honors the loss without being consumed by it.'},
+{text:'"Everyone says I should be strong, so I\'ll suppress everything."',helpful:false,explain:'Suppression isn\'t Stoic. Seneca wept for friends. The goal is natural proportion, not numbness.'},
+{text:'"This loss is real. I will carry it, not be carried by it."',helpful:true,explain:'Acknowledging reality while maintaining agency. The Stoic grieves \u2014 briefly, honestly, then acts.'}
+];
+var si=0;
+function showStatement(){if(si>=statements.length){
+area.innerHTML='<div class="text s" style="background:#f0f7ff;padding:14px;border-radius:12px;border-left:4px solid #0984e3">'+
+'<b>'+_.griefScore+'/'+_.griefTotal+'</b> \u2014 "Let your tears flow, but let them also cease. Groan, but also stop groaning." \u2014 Seneca</div>'+
+'<div style="margin-top:12px"><button class="btn grief sm" onclick="sfxClick();_next()">the humor reversal \u2192</button></div>';return;}
+var s=statements[si];
+area.innerHTML='<div style="background:#f0f7ff;border:2px solid #0984e3;border-radius:10px;padding:12px 16px;margin-bottom:10px;font-size:17px;font-style:italic;color:#0984e3;text-align:left">'+s.text+'</div>'+
+'<div class="text s" style="margin-bottom:8px">Does this self-talk <span class="c-steel">help</span> or <span class="c-bad">inflate</span> grief?</div>'+
+'<div style="display:flex;gap:12px;justify-content:center;margin-bottom:8px">'+
+'<button class="btn xs steel" id="gr-help">Helpful</button>'+
+'<button class="btn xs anger" id="gr-inflate">Inflates</button></div>'+
+'<div id="gr-fb"></div>';
+['gr-help','gr-inflate'].forEach(function(bid){
+freshBtn(bid,area).addEventListener('click',function(){
+var picked=bid==='gr-help';
+var correct=picked===s.helpful;
+if(correct){_.griefScore++;sfxGood();spawnParticles(480,200,'#0984e3',12);}else{sfxBad();}
+_.griefTotal++;
+$('#gr-fb',area).innerHTML='<div class="text s" style="text-align:left;color:'+(correct?'#00b894':'#d63031')+';font-size:15px">'+
+(correct?'\u2705 ':'\u274C ')+s.explain+'</div>'+
+'<button class="btn xs" id="gr-next" style="margin-top:8px">next \u2192</button>';
+freshBtn('gr-next',area).addEventListener('click',function(){si++;showStatement();});
+});});}
+showStatement();}});
+
+// ---- 7: THE HUMOR REVERSAL ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Humor Reversal</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">The Stoics used humor to deflate drama. Click each dramatic situation to see the absurd reframe.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="humor-cards"></div>'+
+'<div id="humor-next" style="margin-top:12px;text-align:center"></div></div>';},
+onShow:function(el){
+var cards=$('#humor-cards',el);
+var nextEl=$('#humor-next',el);
+nextEl.innerHTML='';
+var items=[
+{drama:'My presentation was a COMPLETE DISASTER',humor:'You made sounds with your mouth in a room. Some people moved their heads. The earth continued orbiting the sun.'},
+{drama:'I\'m going to DIE of embarrassment',humor:'Embarrassment has literally never killed anyone. You\'ll be alive tomorrow with a mildly amusing story.'},
+{drama:'EVERYONE is judging me right now',humor:'Most people are too busy worrying that YOU\'RE judging THEM to spare a thought about your outfit.'},
+{drama:'My life is FALLING APART',humor:'Your atoms are still attached. Your organs function. "Falling apart" is a dramatic metaphor your brain wrote without your permission.'}
+];
+var revealed=0;
+cards.innerHTML='';
+items.forEach(function(it){
+var card=mk('div','','<div style="padding:14px 18px;background:#ffe6e6;border:2px solid #d63031;border-radius:12px;cursor:pointer;transition:all 0.3s">'+
+'<div style="font-weight:700;color:#d63031;font-size:16px">'+it.drama+'</div>'+
+'<div class="humor-reveal" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #ddd;font-size:15px;color:#00b894;font-weight:600"></div></div>');
+var row=card.firstChild;
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+this.style.borderColor='#00b894';this.style.background='#e6fff9';
+var rev=$('.humor-reveal',card);
+rev.style.display='block';rev.textContent=it.humor;
+revealed++;sfxReveal();spawnParticles(480,row.offsetTop+80,'#f7b731',10);
+if(revealed>=items.length){
+nextEl.innerHTML='<div class="text s" style="color:#f7b731;font-weight:600;margin-bottom:8px">Humor is the Stoic\'s pressure valve. It doesn\'t deny the problem \u2014 it denies the drama.</div>'+
+'<button class="btn forge sm" onclick="sfxClick();_next()">the veteran\'s response \u2192</button>';}
+});
+cards.appendChild(card);
+});}});
+
+// ---- 8: THE VETERAN'S RESPONSE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Veteran\'s Response</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Two people face the same situation. Who handles it better?</div>'+
+'<div id="vet-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#vet-area',el);area.innerHTML='';
+var scenarios=[
+{situation:'Power goes out during an important deadline.',
+first:{label:'First-timer',response:'"NO! This can\'t be happening! WHY ME?! Everything is RUINED!" *Panics, paces, calls everyone*',effective:false},
+vet:{label:'Veteran',response:'"Ah, power\'s out. Okay \u2014 phone hotspot, save work to cloud, text client about delay. Tea while I wait."',effective:true}},
+{situation:'Flight cancelled, stuck at airport overnight.',
+first:{label:'First-timer',response:'"This airline is TERRIBLE! I\'m going to SUE! My whole trip is DESTROYED!" *Screams at gate agent*',effective:false},
+vet:{label:'Veteran',response:'"Right. Rebook, find a hotel, get dinner. I\'ve done this before. It\'s an inconvenience, not a catastrophe."',effective:true}},
+{situation:'Harsh public criticism of your work.',
+first:{label:'First-timer',response:'"I\'m a fraud! Everyone agrees! I should quit and never show my face again!" *Spirals for weeks*',effective:false},
+vet:{label:'Veteran',response:'"Interesting. Is any of it valid? Yes \u2014 that part I\'ll fix. The rest is noise. Back to work."',effective:true}}
+];
+var si=0;
+function showScenario(){if(si>=scenarios.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.adversityScore+'/'+_.adversityTotal+'</b> \u2014 The Stoic responds like a veteran: calm, proportionate, effective. Not because they don\'t feel \u2014 because they\'ve trained.</div>'+
+'<div style="margin-top:12px"><button class="btn forge sm" onclick="sfxClick();_next()">adversity arrives \u2192</button></div>';return;}
+var sc=scenarios[si];
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:left;font-size:16px">'+sc.situation+'</div>'+
+'<div style="display:flex;gap:12px;margin-bottom:8px" id="vet-opts"></div>'+
+'<div id="vet-fb"></div>';
+var opts=$('#vet-opts',area);
+var choices=[sc.first,sc.vet];
+if(Math.random()>0.5)choices.reverse();
+choices.forEach(function(ch){
+var card=mk('div','sc-card','<div style="font-weight:700;color:#888;font-size:13px;margin-bottom:4px">'+ch.label+'</div>'+ch.response);
+card.style.flex='1';
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){c.classList.add(choices[ci].effective?'correct':'wrong');});
+card.classList.add('picked');
+if(ch.effective){_.adversityScore++;sfxGood();spawnParticles(480,200,'#00b894',12);}else{sfxBad();}
+_.adversityTotal++;
+$('#vet-fb',area).innerHTML='<button class="btn xs" id="vet-next">next \u2192</button>';
+freshBtn('vet-next',area).addEventListener('click',function(){si++;showScenario();});
+});opts.appendChild(card);});}
+showScenario();}});
+
+// ---- 9: OBSTACLE BECOMES THE WAY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Obstacle Becomes the Way</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px"><i>"The impediment to action advances action. What stands in the way becomes the way."</i> \u2014 Marcus Aurelius</div>'+
+'<div id="obstacle-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#obstacle-area',el);area.innerHTML='';
+var rounds=[
+{adversity:'You get laid off from a job you loved.',
+options:[
+{text:'This is terrible and I\'ll never recover.',level:'victim',explain:'The victim stance. No transformation possible from here.'},
+{text:'At least I\'m not homeless. Could be worse.',level:'cope',explain:'Better \u2014 but just coping. Not yet forging.'},
+{text:'This frees me to pursue what I was afraid to try. The obstacle becomes the path.',level:'forge',explain:'The Stoic forge: turning raw adversity into opportunity. What seemed like a wall was a door.'}]},
+{adversity:'A chronic health condition limits your physical abilities.',
+options:[
+{text:'My life is effectively over. I can\'t do anything meaningful now.',level:'victim',explain:'Overgeneralizing the limitation. Many meaningful lives exist within physical limits.'},
+{text:'I\'ll just accept it and lower my expectations.',level:'cope',explain:'Acceptance is good, but resignation isn\'t the same as transformation.'},
+{text:'This forces me to develop inner strengths I\'d never have discovered otherwise.',level:'forge',explain:'Adversity as a forge. "Difficulties strengthen the mind as labor does the body." \u2014 Seneca'}]},
+{adversity:'Your business fails after three years of effort.',
+options:[
+{text:'I\'m a failure. I wasted three years.',level:'victim',explain:'Defining yourself by one external outcome. The Stoic separates effort from result.'},
+{text:'Well, most businesses fail. I gave it a shot.',level:'cope',explain:'Proportionate, but passive. The forge goes further.'},
+{text:'Three years of lessons no classroom could teach. Now I know what works and what doesn\'t.',level:'forge',explain:'Perfect Stoic forge. The adversity becomes the education. "No tree grows strong without wind." \u2014 Seneca'}]}
+];
+var ri=0;
+function showRound(){if(ri>=rounds.length){
+area.innerHTML='<div class="text s" style="margin-top:8px;background:#fff0ec;padding:14px;border-radius:12px;border-left:4px solid #e17055">'+
+'<b>'+_.forgeScore+'/'+_.forgeTotal+'</b> \u2014 Three levels: <span class="c-bad">victim</span> (crushed), <span class="c-gold">cope</span> (survived), <span class="c-steel">forge</span> (transformed). The Stoic always aims to forge.</div>'+
+'<div style="margin-top:12px"><button class="btn forge sm" onclick="sfxClick();_next()">the bathhouse \u2192</button></div>';return;}
+var r=rounds[ri];
+area.innerHTML='<div style="background:#fff0ec;border:2px solid #e17055;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left">'+
+'<div style="font-weight:700;color:#e17055">Adversity: '+r.adversity+'</div></div>'+
+'<div class="text s" style="text-align:left;margin-bottom:8px">How do you respond?</div>'+
+'<div id="ob-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="ob-fb" style="margin-top:8px"></div>';
+var opts=$('#ob-opts',area);
+r.options.forEach(function(o){
+var colors={victim:'#d63031',cope:'#f7b731',forge:'#00b894'};
+var labels={victim:'Victim',cope:'Cope',forge:'Forge'};
+var card=mk('div','sc-card','<span style="font-size:12px;font-weight:700;color:'+colors[o.level]+';text-transform:uppercase">'+labels[o.level]+'</span> '+o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var oo=r.options[ci];
+c.classList.add(oo.level==='forge'?'correct':'wrong');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(oo.level==='forge'?'#00b894':'#d63031')+'">'+oo.explain+'</div>';});
+card.classList.add('picked');
+if(o.level==='forge'){_.forgeScore++;sfxGood();sfxHammer();spawnParticles(480,200,'#e17055',15);}else{sfxBad();}
+_.forgeTotal++;
+$('#ob-fb',area).innerHTML='<button class="btn xs" id="ob-next">next \u2192</button>';
+freshBtn('ob-next',area).addEventListener('click',function(){ri++;showRound();});
+});opts.appendChild(card);});}
+showRound();}});
+
+// ---- 10: THE BATHHOUSE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Bathhouse</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px"><i>"The condition of life is that of a bathhouse \u2014 some things are thrown at you, others just happen."</i> \u2014 Seneca</div>'+
+'<div class="text s fi d2" style="margin-top:6px;max-width:620px">Annoyances will splash at you. For each: <b>complain</b> (0 pts) or <b>continue</b> (progress).</div>'+
+'<div class="fi d3" style="margin-top:14px;width:100%;max-width:620px" id="bath-area"></div></div>';},
+onShow:function(el){
+var area=$('#bath-area',el);
+var splashes=[
+{event:'Someone bumps into you.',complain:'Hey, watch it!',cont:'*Steps aside, continues*'},
+{event:'The water is too cold.',complain:'This is unacceptable!',cont:'*Adjusts, continues*'},
+{event:'A stranger makes a rude comment.',complain:'How dare you! I demand an apology!',cont:'*Smiles, continues*'},
+{event:'You slip on the wet floor.',complain:'This place is dangerous! I\'m going to complain to the manager!',cont:'*Gets up, continues*'},
+{event:'Someone is loudly arguing nearby.',complain:'Can you PLEASE be quiet?! Some of us are trying to relax!',cont:'*Acknowledges the noise, returns focus inward*'}
+];
+var si=0,progress=0;
+function showSplash(){if(si>=splashes.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>Progress: '+progress+'/'+splashes.length+'</b> \u2014 The bathhouse is life. Annoyances are guaranteed. Your response is the only variable.</div>'+
+'<div style="margin-top:12px"><button class="btn forge sm" onclick="sfxClick();_next()">anticipation \u2192</button></div>';return;}
+var s=splashes[si];
+area.innerHTML='<div style="background:#f0f7ff;border:2px solid #0984e3;border-radius:10px;padding:12px;margin-bottom:10px;text-align:center">'+
+'<div style="font-size:24px;margin-bottom:4px">&#x1F4A6;</div>'+
+'<div style="font-weight:700;color:#0984e3">Splash '+(si+1)+'/'+splashes.length+'</div>'+
+'<div style="font-size:16px;margin-top:4px">'+s.event+'</div></div>'+
+'<div style="display:flex;gap:12px;justify-content:center" id="bath-opts"></div>'+
+'<div id="bath-bar" style="margin-top:10px"><div style="font-size:13px;color:#888;margin-bottom:4px">Progress through the bathhouse:</div>'+
+'<div class="wave-bar" style="height:14px"><div class="fill" style="width:'+(progress/splashes.length*100)+'%;background:#00b894"></div></div></div>';
+var opts=$('#bath-opts',area);
+opts.innerHTML='<button class="btn xs anger" id="bath-complain">Complain: "'+s.complain.substring(0,30)+'..."</button>'+
+'<button class="btn xs steel" id="bath-cont">Continue: "'+s.cont+'"</button>';
+freshBtn('bath-complain',opts).addEventListener('click',function(){
+sfxBad();si++;showSplash();
+});
+freshBtn('bath-cont',opts).addEventListener('click',function(){
+sfxGood();progress++;spawnParticles(480,200,'#00b894',8);si++;showSplash();
+});}
+showSplash();}});
+
+// ---- 11: ANTICIPATION ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Morning Anticipation</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px"><i>"When you wake, tell yourself: the people I deal with today will be meddling, ungrateful, arrogant..."</i> \u2014 Marcus Aurelius</div>'+
+'<div class="text s fi d1" style="margin-top:6px;max-width:700px">Pre-write your Stoic response to 3 possible problems. Then see if you were prepared.</div>'+
+'<div id="antic-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#antic-area',el);area.innerHTML='';
+var problems=[
+{problem:'A coworker blames you unfairly in a meeting.',
+options:[
+{text:'Accept the blame publicly to keep peace',stoic:false,explain:'Doormat, not Stoic. Stoics are truthful.'},
+{text:'Calmly state the facts, then let go of the outcome',stoic:true,explain:'Prepared Stoic: factual, calm, unattached to their reaction.'},
+{text:'Blow up and defend yourself aggressively',stoic:false,explain:'Unprepared = reactive. The anger controls you.'}]},
+{problem:'Bad traffic makes you 30 minutes late to an important dinner.',
+options:[
+{text:'Rage at every red light and arrive furious',stoic:false,explain:'You arrive late AND angry. Two problems instead of one.'},
+{text:'Accept it immediately, call ahead, use the time to decompress',stoic:true,explain:'Anticipated: "Traffic may happen." Response: adapt, communicate, arrive calm.'},
+{text:'Cancel entirely because the evening is "ruined"',stoic:false,explain:'One delay doesn\'t ruin an evening unless you judge it so.'}]},
+{problem:'You get unexpected bad news about your health.',
+options:[
+{text:'Panic, catastrophize, google symptoms for hours',stoic:false,explain:'Fear amplified by imagination. "We suffer more in imagination than in reality." \u2014 Seneca'},
+{text:'Note the facts, schedule next steps, continue your day',stoic:true,explain:'The anticipated mind: "Illness may come." When it does, act don\'t react.'},
+{text:'Ignore it completely and hope it goes away',stoic:false,explain:'Denial isn\'t Stoic acceptance. Accept reality AND act on what\'s controllable.'}]}
+];
+var pi=0;
+function showProblem(){if(pi>=problems.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.adversityScore+'/'+_.adversityTotal+'</b> total adversity score. The morning meditation: anticipate difficulty, pre-write calm responses. When trouble comes, you\'re ready.</div>'+
+'<div style="margin-top:12px"><button class="btn forge sm" onclick="sfxClick();_next()">friendly avoidance \u2192</button></div>';return;}
+var p=problems[pi];
+area.innerHTML='<div style="background:#fff0ec;border:2px solid #e17055;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left">'+
+'<div style="font-weight:700;color:#e17055;font-size:15px">Problem '+(pi+1)+'/3: '+p.problem+'</div></div>'+
+'<div id="an-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="an-fb" style="margin-top:8px"></div>';
+var opts=$('#an-opts',area);
+p.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var oo=p.options[ci];
+c.classList.add(oo.stoic?'correct':'wrong');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(oo.stoic?'#00b894':'#d63031')+'">'+(oo.stoic?'\u2705 ':'\u274C ')+oo.explain+'</div>';});
+card.classList.add('picked');
+if(o.stoic){_.adversityScore++;sfxGood();spawnParticles(480,200,'#e17055',12);}else{sfxBad();}
+_.adversityTotal++;
+$('#an-fb',area).innerHTML='<button class="btn xs" id="an-next">next \u2192</button>';
+freshBtn('an-next',area).addEventListener('click',function(){pi++;showProblem();});
+});opts.appendChild(card);});}
+showProblem();}});
+
+// ---- 12: FRIENDLY AVOIDANCE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">Friendly Avoidance</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px"><i>"Let us disregard many things in those who are, as it were, our sparring-partners. It is possible to avoid them \u2014 without being suspicious, and without being hateful."</i> \u2014 Marcus Aurelius</div>'+
+'<div class="fi d2" style="margin-top:16px;display:flex;gap:16px" id="spar-area"></div>'+
+'<div id="spar-fb" class="fi d3" style="margin-top:14px;max-width:620px"></div></div>';},
+onShow:function(el){
+var btns=$('#spar-area',el);
+var fb=$('#spar-fb',el);
+fb.innerHTML='';
+btns.innerHTML='<div id="spar-fight" style="width:140px;height:140px;background:#ffe6e6;border:3px solid #d63031;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.3s">'+
+'<div style="font-size:40px">&#x1F44A;</div><div style="font-weight:700;color:#d63031;margin-top:6px">Fight</div><div style="font-size:12px;color:#888">Engage & escalate</div></div>'+
+'<div id="spar-flee" style="width:140px;height:140px;background:#f0f7ff;border:3px solid #0984e3;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.3s">'+
+'<div style="font-size:40px">&#x1F3C3;</div><div style="font-weight:700;color:#0984e3;margin-top:6px">Flee</div><div style="font-size:12px;color:#888">Run in fear</div></div>'+
+'<div id="spar-side" style="width:140px;height:140px;background:#e6fff9;border:3px solid #00b894;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all 0.3s">'+
+'<div style="font-size:40px">&#x1F9D8;</div><div style="font-weight:700;color:#00b894;margin-top:6px">Sidestep</div><div style="font-size:12px;color:#888">Friendly avoidance</div></div>';
+freshBtn('spar-fight',btns).addEventListener('click',function(){
+sfxBad();_.adversityScore+=0;_.adversityTotal++;
+fb.innerHTML='<div class="text s" style="color:#d63031">Fighting wastes energy and escalates. Both fighters lose.</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">Seneca\'s earthquake \u2192</button></div>';});
+freshBtn('spar-flee',btns).addEventListener('click',function(){
+sfxBad();_.adversityScore+=0;_.adversityTotal++;
+fb.innerHTML='<div class="text s" style="color:#0984e3">Fleeing in fear gives the difficulty power over you. It follows.</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">Seneca\'s earthquake \u2192</button></div>';});
+freshBtn('spar-side',btns).addEventListener('click',function(){
+sfxGood();_.adversityScore++;_.adversityTotal++;spawnParticles(480,200,'#00b894',20);
+fb.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">The Stoic sidestep: avoid without hatred, disengage without fear. The sparring partner can\'t fight someone who\'s not in the ring.</div>'+
+'<div style="margin-top:10px"><button class="btn forge sm" onclick="sfxClick();_next()">Seneca\'s earthquake \u2192</button></div>';});
+}});
+
+// ---- 13: SENECA'S EARTHQUAKE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Seneca\'s Earthquake</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:680px;text-align:left">In 62 AD, a devastating earthquake struck Pompeii. Seneca, then elderly and frail, wrote about it \u2014 not from detachment, but from experience.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:12px;max-width:680px" id="quake-area"></div>'+
+'<div id="quake-next" style="margin-top:12px;text-align:center"></div></div>';},
+onShow:function(el){
+var area=$('#quake-area',el);
+var nextEl=$('#quake-next',el);
+nextEl.innerHTML='';
+var passages=[
+{label:'The Fear',text:'"No one doubts that death has in it something that inspires terror, so that it shocks even our souls." He admits the fear is real.',color:'#d63031'},
+{label:'The Analysis',text:'"The thing itself is trifling; that we fear it is serious. Better that it happen once than that it always be threatening." He examines the fear.',color:'#6c5ce7'},
+{label:'The Forge',text:'"Therefore exhort yourself as much as you can against the fear of death. This is what magnifies all those things like earthquakes and lightning." He forges from it.',color:'#00b894'}
+];
+var revealed=0;
+area.innerHTML='';
+passages.forEach(function(p){
+var card=mk('div','','<div style="padding:14px 18px;background:#f8f9fa;border:2px solid '+p.color+';border-radius:12px;cursor:pointer;transition:all 0.3s">'+
+'<div style="font-weight:700;color:'+p.color+';margin-bottom:4px">'+p.label+'</div>'+
+'<div style="font-size:15px;color:#888">Click to reveal</div>'+
+'<div class="q-text" style="display:none;font-size:15px;color:#333;font-style:italic;margin-top:6px"></div></div>');
+var row=card.firstChild;
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+var txt=$('.q-text',card);
+txt.style.display='block';txt.textContent=p.text;
+row.querySelector('div:nth-child(2)').style.display='none';
+revealed++;sfxReveal();spawnParticles(480,row.offsetTop+80,p.color,10);
+if(revealed>=passages.length){
+nextEl.innerHTML='<div class="text s" style="color:#e17055;font-weight:600;margin-bottom:8px">Even Seneca felt fear. He didn\'t deny it \u2014 he forged from it. That\'s the practice.</div>'+
+'<button class="btn forge sm" onclick="sfxClick();_next()">choose your wisdom \u2192</button>';}
+});
+area.appendChild(card);
+});}});
+
+// ---- 14: CHOOSE YOUR WISDOM ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Choose Your Wisdom</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Select the quote that resonates most. It will appear on your profile.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="quote-area"></div></div>';},
+onShow:function(el){
+var area=$('#quote-area',el);area.innerHTML='';
+var quotes=[
+'"The impediment to action advances action. What stands in the way becomes the way." \u2014 Marcus Aurelius',
+'"The best remedy for anger is delay." \u2014 Seneca',
+'"We suffer more in imagination than in reality." \u2014 Seneca',
+'"Difficulties strengthen the mind as labor does the body." \u2014 Seneca',
+'"A gem cannot be polished without friction, nor a man perfected without trials." \u2014 Seneca'
+];
+quotes.forEach(function(q,i){
+var card=mk('div','sc-card','<div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px;cursor:pointer" id="star-'+i+'">\u2606</span><span style="font-style:italic">'+q+'</span></div>');
+card.addEventListener('click',function(){
+$$('.sc-card',area).forEach(function(c){c.classList.remove('correct');c.querySelector('span').textContent='\u2606';});
+card.classList.add('correct');
+card.querySelector('#star-'+i).textContent='\u2605';
+_.favQuote=q;sfxClick();
+if(!$('#quote-next',area)){var wrap=document.createElement('div');wrap.style.marginTop='12px';wrap.id='quote-next-wrap';wrap.innerHTML='<button class="btn sm forge" id="quote-next" onclick="sfxClick();_next()">see your profile \u2192</button>';area.appendChild(wrap);}
+});
+area.appendChild(card);
+});}});
+
+// ---- 15: SUMMARY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Stoic Forge Framework</div>'+
+'<div class="fi d1" style="margin-top:20px;max-width:600px">'+
+'<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:16px">'+
+'<div style="padding:12px 18px;background:#fff0ec;border:2px solid #e17055;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#e17055;font-size:16px">Raw Material</div>'+
+'<div style="font-size:13px;color:#888">Emotion / Adversity</div></div>'+
+'<div style="font-size:28px;color:#aaa">\u2192</div>'+
+'<div style="padding:12px 18px;background:#fff8e1;border:2px solid #f7b731;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#f7b731;font-size:16px">Technique</div>'+
+'<div style="font-size:13px;color:#888">Delay / Dissect / Reframe</div></div>'+
+'<div style="font-size:28px;color:#aaa">\u2192</div>'+
+'<div style="padding:12px 18px;background:#e6fff9;border:2px solid #00b894;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#00b894;font-size:16px">Forged Product</div>'+
+'<div style="font-size:13px;color:#888">Wisdom / Strength / Calm</div></div></div>'+
+'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'+
+'<div style="background:#ffe6e6;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#d63031">Anger</b><br>Delay + Reframe</div>'+
+'<div style="background:#f0efff;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#6c5ce7">Fear</b><br>Dissect + Reduce</div>'+
+'<div style="background:#f0f7ff;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#0984e3">Grief</b><br>Accept + Limit</div></div></div>'+
+'<div class="text s fi d2" style="margin-top:14px;max-width:520px">The forge doesn\'t reject raw materials. It transforms them. <span class="c-forge">What stands in the way becomes the way.</span></div>'+
+'<div class="fi d3" style="margin-top:14px"><button class="btn sm forge" onclick="sfxClick();_next()">see your profile \u2192</button></div></div>';}});
+
+// ---- 16: PROFILE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt" style="overflow-y:auto">'+
+'<div class="text l fi" style="margin-top:14px">Your Forge Profile</div>'+
+'<div id="profile-area" class="fi d1" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){var area=$('#profile-area',el);
+var wv=_.waveTotal?_.waveScore/_.waveTotal:0;
+var ag=_.angerTotal?_.angerScore/_.angerTotal:0;
+var fe=_.fearTotal?_.fearScore/_.fearTotal:0;
+var gr=_.griefTotal?_.griefScore/_.griefTotal:0;
+var ad=_.adversityTotal?_.adversityScore/_.adversityTotal:0;
+var fg=_.forgeTotal?_.forgeScore/_.forgeTotal:0;
+var overall=(wv+ag+fe+gr+ad+fg)/6;
+var profile,desc,emoji;
+if(overall>=0.75){profile='Master Smith';emoji='\u{1F525}';desc='You work the forge with skill. Anger, fear, grief, adversity \u2014 all become raw material for wisdom. The obstacle is truly your way.';}
+else if(overall>=0.45){profile='Apprentice';emoji='\u{1F528}';desc='You\'re learning to work the anvil. The techniques are taking shape \u2014 keep forging and your responses will grow stronger.';}
+else{profile='Kindling';emoji='\u{1F4A8}';desc='You\'re still being consumed by the fire rather than directing it. Return to the forge and practice \u2014 even Seneca feared earthquakes.';}
+function bar(label,val,color){
+return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'+
+'<div style="width:120px;font-size:14px;font-weight:600;text-align:right">'+label+'</div>'+
+'<div style="flex:1;background:#f0f0f0;border-radius:10px;height:18px;overflow:hidden">'+
+'<div style="height:100%;width:'+Math.round(val*100)+'%;background:'+color+';border-radius:10px;transition:width 1s"></div></div>'+
+'<div style="width:40px;font-size:14px;font-weight:700">'+Math.round(val*100)+'%</div></div>';}
+area.innerHTML='<div style="text-align:center;margin-bottom:16px"><div style="font-size:52px">'+emoji+'</div>'+
+'<div class="text xl">'+profile+'</div>'+
+'<div class="text s" style="color:#666;max-width:500px;margin:8px auto 0">'+desc+'</div></div>'+
+'<div style="max-width:500px;margin:0 auto">'+
+bar('Delay',wv,'#f7b731')+
+bar('Anger',ag,'#d63031')+
+bar('Fear',fe,'#6c5ce7')+
+bar('Grief',gr,'#0984e3')+
+bar('Adversity',ad,'#e17055')+
+bar('Forge',fg,'#00b894')+
+'<div style="margin-top:8px;padding-top:8px;border-top:2px solid #eee">'+bar('Overall',overall,'#1a1a2e')+'</div></div>'+
+(_.favQuote?'<div style="margin-top:14px;text-align:center;font-style:italic;color:#666;font-size:15px;max-width:450px;margin-left:auto;margin-right:auto">Your chosen wisdom:<br><span style="color:#e17055;font-weight:600">'+_.favQuote+'</span></div>':'')+
+'<div style="margin-top:14px;text-align:center"><button class="btn sm forge" onclick="sfxClick();_next()">credits \u2192</button></div>';}});
+
+// ---- 17: CREDITS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgAnvil(100,90)+'</div>'+
+'<div class="text l fi d1">The Stoic Forge</div>'+
+'<div class="text s fi d1" style="margin-top:8px;color:#888">An explorable explanation</div>'+
+'<div class="text s fi d2" style="margin-top:18px;max-width:500px;text-align:left;color:#666;line-height:1.7">'+
+'<b>Based on:</b><br>'+
+'\u2022 <i>The Practicing Stoic</i> by Ward Farnsworth \u2014 Chapters 9 & 10<br>'+
+'\u2022 Seneca \u2014 <i>Letters</i>, <i>On Anger</i>, <i>Natural Questions</i><br>'+
+'\u2022 Marcus Aurelius \u2014 <i>Meditations</i><br>'+
+'\u2022 Epictetus \u2014 <i>Discourses</i><br><br>'+
+'<b>Inspired by:</b><br>'+
+'\u2022 Nicky Case \u2014 Explorable explanations format<br><br>'+
+'<b>Built with:</b> Vanilla HTML, CSS, JS<br>No frameworks. No dependencies. Just a browser.</div>'+
+'<div class="fi d3" style="margin-top:18px"><button class="btn sm forge" onclick="resetGame()">play again \u21BA</button></div></div>';}});
+
+/* ---- init ---- */
+buildDots();goTo(0,true);
+})();
+</script>
+</body>
+</html>

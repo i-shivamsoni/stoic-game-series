@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>The Desire Engine — Desire & Wealth</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f1a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+#wrapper{position:absolute;top:50%;left:50%;width:960px;height:600px;transform-origin:center center}
+#slideshow{position:relative;width:960px;height:540px;background:#fff;overflow:hidden}
+canvas#fx{position:absolute;top:0;left:0;width:960px;height:540px;z-index:90;pointer-events:none}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;display:none;opacity:0;transition:opacity 0.4s}
+.slide.active{display:block;opacity:1}
+.slide-content{position:absolute;left:80px;width:800px;top:0;height:100%;display:flex;flex-direction:column;overflow-y:auto;padding:18px 0}
+.slide-content.vc{justify-content:safe center;align-items:center;text-align:center}
+.slide-content.vt{justify-content:flex-start;align-items:center;text-align:center}
+#footer{width:960px;height:60px;background:#1a1a2e;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #555;cursor:pointer;transition:all 0.3s}
+.dot:hover{border-color:#aaa}
+.dot.active{background:#e84393;border-color:#e84393}
+.dot.visited{background:rgba(232,67,147,0.35);border-color:#e84393}
+#snd-btn{position:absolute;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#888;padding:8px}
+#snd-btn.on{color:#fff}
+.title-text{font-size:42px;font-weight:800;letter-spacing:-1px;color:#1a1a2e}
+.text{font-size:22px;line-height:1.5;color:#333}
+.text.s{font-size:18px}
+.text.l{font-size:28px;font-weight:700}
+.text.xl{font-size:34px;font-weight:800}
+.c-desire{color:#e84393}
+.c-sated{color:#00b894}
+.c-adapt{color:#f7b731}
+.c-wealth{color:#6c5ce7}
+.c-moderate{color:#0984e3}
+.c-good{color:#00b894}
+.c-bad{color:#d63031}
+.btn{display:inline-block;padding:12px 32px;border-radius:12px;font-size:20px;font-weight:700;cursor:pointer;border:2px solid #1a1a2e;background:#fff;color:#1a1a2e;transition:all 0.15s;text-align:center;line-height:1.3}
+.btn:hover{transform:scale(1.04)}
+.btn.desire{background:#e84393;color:#fff;border-color:#e84393}
+.btn.sated{background:#00b894;color:#fff;border-color:#00b894}
+.btn.adapt{background:#f7b731;color:#fff;border-color:#f7b731}
+.btn.wealth{background:#6c5ce7;color:#fff;border-color:#6c5ce7}
+.btn.moderate{background:#0984e3;color:#fff;border-color:#0984e3}
+.btn.sm{font-size:18px;padding:8px 24px}
+.btn.xs{font-size:15px;padding:6px 18px}
+.btn.disabled{opacity:0.4;pointer-events:none}
+.fi{animation:fadeUp 0.5s ease forwards}
+.d1{animation-delay:0.25s;opacity:0}
+.d2{animation-delay:0.5s;opacity:0}
+.d3{animation-delay:0.75s;opacity:0}
+.d4{animation-delay:1s;opacity:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.sc-card{background:#f8f9fa;border:2px solid #ddd;border-radius:12px;padding:14px 18px;cursor:pointer;transition:all 0.2s;text-align:left;font-size:16px;line-height:1.4}
+.sc-card:hover{border-color:#e84393;background:#fef0f7}
+.sc-card.correct{border-color:#00b894;background:#e6fff9}
+.sc-card.wrong{border-color:#d63031;background:#ffe6e6}
+.sc-card.picked{border-width:3px}
+.meter{height:24px;border-radius:12px;overflow:hidden;background:#f0f0f0;position:relative}
+.meter .fill{height:100%;border-radius:12px;transition:width 0.5s}
+</style>
+</head>
+<body>
+<div id="wrapper">
+<div id="slideshow" role="main"><canvas id="fx" width="960" height="540"></canvas></div>
+<div id="footer" role="navigation"><button id="snd-btn" class="on">&#x1F50A;</button></div>
+</div>
+<script>
+(function(){
+'use strict';
+var wrapper=document.getElementById('wrapper');
+function resize(){var vw=window.innerWidth,vh=window.innerHeight;var s=Math.min(vw/960,vh/600);wrapper.style.transform='translate(-50%,-50%) scale('+s+')';}
+window.addEventListener('resize',resize);resize();
+
+var audioCtx=null,soundOn=true;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,d,t,v){if(!soundOn||!audioCtx)return;var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=v||0.08;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}
+function sfxClick(){playTone(600,0.08,'square',0.06);}
+function sfxGood(){playTone(523,0.15);setTimeout(function(){playTone(659,0.15);},120);setTimeout(function(){playTone(784,0.15);},240);}
+function sfxBad(){playTone(300,0.2,'sawtooth',0.06);setTimeout(function(){playTone(200,0.25,'sawtooth',0.06);},100);}
+function sfxSlide(){playTone(350,0.12,'triangle',0.05);}
+function sfxReveal(){playTone(440,0.12);setTimeout(function(){playTone(554,0.12);},100);}
+function sfxDrain(){playTone(400,0.2,'sawtooth',0.04);setTimeout(function(){playTone(300,0.2,'sawtooth',0.04);},120);}
+var sndBtn=document.getElementById('snd-btn');
+sndBtn.addEventListener('click',function(){soundOn=!soundOn;sndBtn.textContent=soundOn?'\u{1F50A}':'\u{1F507}';sndBtn.classList.toggle('on',soundOn);});
+
+var fxCanvas=document.getElementById('fx'),fxCtx=fxCanvas.getContext('2d');
+var particles=[];
+function spawnParticles(x,y,color,count){for(var i=0;i<(count||20);i++){var a=Math.random()*Math.PI*2,sp=1+Math.random()*3;particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:0.015+Math.random()*0.02,size:2+Math.random()*4,color:color});}}
+var wipeProg=-1,wipeDir=1,wipeCallback=null;
+function startWipe(cb){wipeProg=0;wipeDir=1;wipeCallback=cb;}
+var lastFrame=0;
+function fxLoop(ts){requestAnimationFrame(fxLoop);var dt=Math.min((ts-lastFrame)/16.67,3);lastFrame=ts;fxCtx.clearRect(0,0,960,540);
+particles.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.08*dt;p.life-=p.decay*dt;if(p.life>0){fxCtx.globalAlpha=p.life;fxCtx.fillStyle=p.color;fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();}});
+fxCtx.globalAlpha=1;particles=particles.filter(function(p){return p.life>0;});
+if(wipeProg>=0){var w=960;if(wipeDir===1){wipeProg+=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(0,0,w*Math.min(wipeProg,1),540);if(wipeProg>=1){wipeDir=-1;if(wipeCallback){wipeCallback();wipeCallback=null;}}}else{wipeProg-=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(w*(1-Math.max(wipeProg,0)),0,w*Math.max(wipeProg,0),540);if(wipeProg<=0)wipeProg=-1;}}}
+requestAnimationFrame(fxLoop);
+
+var _={currentSlide:0,maxVisited:0,
+treadmillScore:0,treadmillTotal:0,
+adaptScore:0,adaptTotal:0,
+compareScore:0,compareTotal:0,
+naturalScore:0,naturalTotal:0,
+moderateScore:0,moderateTotal:0,
+enoughScore:0,enoughTotal:0,
+favQuote:''};
+
+var $=function(s,c){return(c||document).querySelector(s);};
+var $$=function(s,c){return[].slice.call((c||document).querySelectorAll(s));};
+var slideshow=$('#slideshow'),footer=$('#footer'),SLIDES=[];
+function mk(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+function freshBtn(id,par){var old=$('#'+id,par);if(!old)return null;var n=old.cloneNode(true);old.parentNode.replaceChild(n,old);return n;}
+
+function goTo(i,skip){if(i<0||i>=SLIDES.length)return;var prev=_.currentSlide;_.currentSlide=i;if(i>_.maxVisited)_.maxVisited=i;
+function doSwitch(){$$('.slide',slideshow).forEach(function(s){s.classList.remove('active');});var sl=SLIDES[i];
+if(!sl.el){sl.el=mk('div','slide');sl.el.setAttribute('role','region');sl.el.setAttribute('aria-label','Slide '+(i+1));slideshow.appendChild(sl.el);sl.build(sl.el);}
+sl.el.classList.add('active');if(sl.onShow)sl.onShow(sl.el);updateDots();sfxSlide();}
+if(skip||prev===i)doSwitch();else startWipe(doSwitch);}
+function next(){goTo(_.currentSlide+1);}
+window._next=next;window.goTo=goTo;window.sfxClick=sfxClick;
+
+document.addEventListener('keydown',function(e){initAudio();
+if(e.key==='ArrowRight'||e.key===' '||e.key==='Enter'){var sl=SLIDES[_.currentSlide];if(!sl||!sl.el)return;var btns=$$('.btn:not(.disabled)',sl.el);var b=btns[btns.length-1];if(b){b.click();e.preventDefault();}}
+if(e.key==='ArrowLeft'){if(_.currentSlide>0)goTo(_.currentSlide-1);}});
+document.addEventListener('click',function(){initAudio();},{once:true});
+document.addEventListener('touchstart',function(){initAudio();},{once:true});
+
+function buildDots(){$$('.dot',footer).forEach(function(d){d.remove();});SLIDES.forEach(function(_s,i){var d=mk('div','dot');d.setAttribute('aria-label','Go to slide '+(i+1));d.setAttribute('role','button');d.addEventListener('click',function(){sfxClick();goTo(i);});footer.insertBefore(d,sndBtn);});}
+function updateDots(){$$('.dot',footer).forEach(function(d,i){d.className='dot'+(i===_.currentSlide?' active':'')+(i<=_.maxVisited&&i!==_.currentSlide?' visited':'');});}
+
+/* ---- SVG helpers ---- */
+function svgTreadmill(w,h){
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 220 160" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<rect x="30" y="100" width="160" height="12" rx="6" fill="#f0efff" stroke="#e84393" stroke-width="2"/>'+
+'<line x1="30" y1="106" x2="190" y2="106" stroke="#e84393" stroke-width="1" stroke-dasharray="6 4"/>'+
+'<circle cx="30" cy="106" r="8" fill="#e84393" opacity="0.3"/><circle cx="190" cy="106" r="8" fill="#e84393" opacity="0.3"/>'+
+'<circle cx="110" cy="70" r="14" fill="#fef0f7" stroke="#e84393" stroke-width="2"/>'+
+'<line x1="110" y1="84" x2="110" y2="100" stroke="#e84393" stroke-width="2"/>'+
+'<line x1="110" y1="88" x2="96" y2="78" stroke="#e84393" stroke-width="2" stroke-linecap="round"/>'+
+'<line x1="110" y1="88" x2="124" y2="78" stroke="#e84393" stroke-width="2" stroke-linecap="round"/>'+
+'<line x1="110" y1="100" x2="100" y2="115" stroke="#e84393" stroke-width="2" stroke-linecap="round"/>'+
+'<line x1="110" y1="100" x2="120" y2="115" stroke="#e84393" stroke-width="2" stroke-linecap="round"/>'+
+'<line x1="180" y1="40" x2="180" y2="80" stroke="#f7b731" stroke-width="2"/>'+
+'<circle cx="180" cy="35" r="8" fill="#f7b731" opacity="0.7"/>'+
+'<text x="180" y="39" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">$</text>'+
+'</svg>';
+}
+
+/* ================================================================
+   SLIDES
+   ================================================================ */
+
+// ---- 0: TITLE ----
+SLIDES.push({build:function(el){el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgTreadmill(180,130)+'</div>'+
+'<div class="title-text fi d1">The Desire Engine</div>'+
+'<div class="text s fi d2" style="margin-top:8px;font-style:italic;max-width:540px">"Getting what we want tends not to produce<br>the <span class="c-desire">satisfaction</span> we imagined."</div>'+
+'<div class="text s fi d3" style="margin-top:4px;color:#999;font-size:14px">\u2014 Ward Farnsworth, paraphrasing Seneca</div>'+
+'<div class="fi d4" style="margin-top:22px"><button class="btn desire" onclick="sfxClick();_next()">start the engine</button></div>'+
+'</div>';}});
+
+// ---- 1: THE PROMISE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Promise</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px">Pick a desire. Click "Get it." Watch what happens to your satisfaction.</div>'+
+'<div class="fi d2" style="margin-top:16px;width:100%;max-width:620px" id="promise-area"></div></div>';},
+onShow:function(el){
+var area=$('#promise-area',el);
+var desires=['A promotion','A new car','10,000 followers','A bigger house'];
+var gotten=0;
+area.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:14px" id="desire-btns"></div>'+
+'<div style="margin-bottom:6px;font-size:14px;color:#888">Satisfaction meter:</div>'+
+'<div class="meter" style="max-width:400px;margin:0 auto 14px"><div class="fill" id="sat-fill" style="width:0%;background:#e84393"></div></div>'+
+'<div id="sat-label" style="text-align:center;font-size:15px;color:#888"></div>'+
+'<div id="promise-msg" style="text-align:center;margin-top:10px"></div>';
+var btns=$('#desire-btns',area);
+var fill=$('#sat-fill',area);
+var label=$('#sat-label',area);
+var msg=$('#promise-msg',area);
+desires.forEach(function(d){
+var b=mk('button','btn xs desire','Get: '+d);
+b.addEventListener('click',function(){
+sfxClick();gotten++;
+fill.style.width='100%';
+label.textContent='100% \u2014 Satisfied!';
+b.classList.add('disabled');b.textContent='\u2705 '+d;
+spawnParticles(480,200,'#e84393',12);
+setTimeout(function(){fill.style.width='30%';label.textContent='30% \u2014 Already fading...';sfxDrain();},1200);
+setTimeout(function(){fill.style.width='5%';label.textContent='5% \u2014 Want more...';
+if(gotten>=2){
+msg.innerHTML='<div class="text s" style="color:#e84393;font-weight:600;margin-bottom:8px">"Who was ever satisfied, after attainment, with that which loomed up large as he prayed for it?" \u2014 Seneca</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">the treadmill \u2192</button>';}
+},2500);
+});
+btns.appendChild(b);
+});}});
+
+// ---- 2: THE TREADMILL ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Hedonic Treadmill</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px"><i>"There is a succession of desires: one is born from the end of another."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:620px" id="tread-area"></div></div>';},
+onShow:function(el){
+var area=$('#tread-area',el);
+var clicks=0;
+area.innerHTML='<div style="text-align:center;margin-bottom:12px">'+svgTreadmill(200,150)+'</div>'+
+'<div style="display:flex;justify-content:space-between;align-items:center;max-width:400px;margin:0 auto 12px">'+
+'<div style="font-size:14px;color:#888">Distance traveled:</div>'+
+'<div id="tread-dist" style="font-size:22px;font-weight:800;color:#e84393">0</div></div>'+
+'<div style="text-align:center;margin-bottom:12px">'+
+'<button class="btn desire sm" id="tread-run">Run faster! \u{1F3C3}</button></div>'+
+'<div id="tread-msg" style="text-align:center"></div>';
+var distEl=$('#tread-dist',area);
+var msgEl=$('#tread-msg',area);
+var runBtn=freshBtn('tread-run',area)||$('#tread-run',area);
+runBtn.addEventListener('click',function(){
+clicks++;sfxClick();
+distEl.textContent='0';
+spawnParticles(480,200,'#e84393',5);
+if(clicks>=4){
+_.treadmillScore++;_.treadmillTotal++;
+runBtn.style.display='none';
+msgEl.innerHTML='<div class="text s" style="color:#e84393;font-weight:600;margin-bottom:4px">No matter how fast you run, the treadmill keeps you in place.</div>'+
+'<div class="text s" style="color:#00b894"><b>The only way to win:</b></div>'+
+'<button class="btn sated sm" id="tread-stop">Stop running</button>';
+freshBtn('tread-stop',area).addEventListener('click',function(){
+sfxGood();spawnParticles(480,200,'#00b894',20);
+msgEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">You stepped off. The treadmill stops. Contentment begins.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">the fever drink \u2192</button>';});}
+});}});
+
+// ---- 3: THE FEVER DRINK ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Fever Drink</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px"><i>"It is like a drink given to a sick man: at first it is refreshing, then it makes the fever worse."</i> \u2014 Seneca</div>'+
+'<div class="text s fi d1" style="margin-top:4px;max-width:680px">Each drink satisfies thirst briefly but increases the next thirst. Find the pattern.</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="fever-area"></div></div>';},
+onShow:function(el){
+var area=$('#fever-area',el);
+var drinks=0,thirst=50,maxThirst=50;
+area.innerHTML='<div style="margin-bottom:8px;font-size:14px;color:#888">Thirst level:</div>'+
+'<div class="meter" style="max-width:500px;margin-bottom:14px"><div class="fill" id="thirst-fill" style="width:50%;background:#e84393"></div></div>'+
+'<div style="display:flex;gap:12px;justify-content:center;margin-bottom:12px">'+
+'<button class="btn xs desire" id="fever-drink">Drink! \u{1F964}</button>'+
+'<button class="btn xs sated" id="fever-cure">Cure the fever \u{1F489}</button></div>'+
+'<div id="fever-msg" style="text-align:center"></div>';
+var fillEl=$('#thirst-fill',area);
+var msgEl=$('#fever-msg',area);
+function updateBar(){fillEl.style.width=Math.min(100,thirst)+'%';}
+freshBtn('fever-drink',area).addEventListener('click',function(){
+sfxClick();drinks++;
+thirst=20;updateBar();
+spawnParticles(480,200,'#0984e3',8);
+setTimeout(function(){thirst=maxThirst+15;maxThirst=thirst;updateBar();sfxDrain();
+msgEl.innerHTML='<div style="font-size:14px;color:#e84393">Thirst returned at '+(Math.round(thirst))+'%. Each drink makes the next thirst worse.</div>';
+},800);
+});
+freshBtn('fever-cure',area).addEventListener('click',function(){
+sfxGood();_.treadmillScore++;_.treadmillTotal++;
+spawnParticles(480,200,'#00b894',20);
+thirst=30;updateBar();fillEl.style.background='#00b894';
+msgEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">The cure isn\'t more drinking \u2014 it\'s treating the fever itself. The Stoic cures the desire, not the symptom.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">succession of desires \u2192</button>';
+});}});
+
+// ---- 4: SUCCESSION OF DESIRES ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">Succession of Desires</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px">Fulfill a desire \u2014 two more spawn. Click desires to fulfill them. Watch what happens.</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:620px" id="succ-area"></div></div>';},
+onShow:function(el){
+var area=$('#succ-area',el);
+var count=1,fulfilled=0;
+area.innerHTML='<div id="succ-field" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:80px;margin-bottom:14px"></div>'+
+'<div id="succ-count" style="text-align:center;font-size:14px;color:#888;margin-bottom:8px">Active desires: 1</div>'+
+'<div id="succ-msg" style="text-align:center"></div>';
+var field=$('#succ-field',area);
+var countEl=$('#succ-count',area);
+var msgEl=$('#succ-msg',area);
+var desireNames=['money','fame','love','power','beauty','comfort','status','approval','control','excitement','novelty','security'];
+function addDesire(){
+var name=desireNames[Math.floor(Math.random()*desireNames.length)];
+var chip=mk('span','','');
+chip.style.cssText='display:inline-block;padding:6px 14px;background:#fef0f7;border:2px solid #e84393;border-radius:20px;font-size:14px;font-weight:600;color:#e84393;cursor:pointer;transition:all 0.2s;animation:fadeUp 0.3s ease forwards';
+chip.textContent=name;
+chip.addEventListener('click',function(){
+if(chip.dataset.done)return;chip.dataset.done='1';
+chip.style.background='#ddd';chip.style.borderColor='#aaa';chip.style.color='#aaa';chip.textContent='\u2705';
+sfxClick();fulfilled++;count--;
+addDesire();addDesire();count+=2;
+countEl.textContent='Active desires: '+count+' (fulfilled: '+fulfilled+')';
+if(fulfilled>=5){
+msgEl.innerHTML='<div class="text s" style="color:#e84393;font-weight:600;margin-bottom:8px">Each fulfilled desire spawned two more. The field is overflowing.</div>'+
+'<button class="btn sated sm" id="succ-stop">Stop fulfilling</button>';
+freshBtn('succ-stop',area).addEventListener('click',function(){
+sfxGood();spawnParticles(480,200,'#00b894',20);
+msgEl.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">"There is a succession of desires: one is born from the end of another." \u2014 Seneca. The answer is not more fulfillment.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">hedonic adaptation \u2192</button>';});}
+});
+field.appendChild(chip);
+}
+addDesire();
+}});
+
+// ---- 5: HEDONIC ADAPTATION ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Hedonic Adaptation</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Predict your satisfaction at each time point after getting what you want.</div>'+
+'<div id="adapt-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#adapt-area',el);area.innerHTML='';
+var scenarios=[
+{desire:'You get your dream job.',
+points:[
+{time:'Day 1',predicted:95,actual:90},{time:'1 month',predicted:85,actual:60},
+{time:'6 months',predicted:75,actual:40},{time:'1 year',predicted:70,actual:35}]},
+{desire:'You buy a beautiful new house.',
+points:[
+{time:'Move-in day',predicted:100,actual:95},{time:'1 month',predicted:80,actual:55},
+{time:'6 months',predicted:70,actual:35},{time:'1 year',predicted:65,actual:30}]}
+];
+var si=0;
+function showScenario(){if(si>=scenarios.length){
+area.innerHTML='<div class="text s" style="background:#fff8e1;padding:14px;border-radius:12px;border-left:4px solid #f7b731">'+
+'<b>'+_.adaptScore+'/'+_.adaptTotal+'</b> \u2014 We consistently overpredict how happy acquisitions will make us. The Stoics knew this 2000 years before psychologists named it "hedonic adaptation."</div>'+
+'<div style="margin-top:12px"><button class="btn desire sm" onclick="sfxClick();_next()">the comparison trap \u2192</button></div>';return;}
+var sc=scenarios[si];
+var pi=0;
+function showPoint(){if(pi>=sc.points.length){si++;showScenario();return;}
+var p=sc.points[pi];
+area.innerHTML='<div style="background:#fef0f7;border:2px solid #e84393;border-radius:10px;padding:12px;margin-bottom:10px;text-align:left">'+
+'<div style="font-weight:700;color:#e84393">'+sc.desire+'</div>'+
+'<div style="font-size:14px;color:#888;margin-top:2px">Time: <b>'+p.time+'</b></div></div>'+
+'<div class="text s" style="margin-bottom:8px">Predict your satisfaction (0-100):</div>'+
+'<div style="display:flex;gap:8px;justify-content:center;margin-bottom:8px" id="ad-opts"></div>'+
+'<div id="ad-fb"></div>';
+var opts=$('#ad-opts',area);
+var choices=[
+{val:p.predicted,label:'~'+p.predicted+'%'},
+{val:p.actual,label:'~'+p.actual+'%'},
+{val:Math.min(100,p.predicted+15),label:'~'+Math.min(100,p.predicted+15)+'%'}
+];
+choices.sort(function(a,b){return b.val-a.val;});
+choices.forEach(function(ch){
+var b=mk('button','btn xs','');
+b.textContent=ch.label;
+b.style.minWidth='80px';
+b.addEventListener('click',function(){
+var closestToActual=Math.abs(ch.val-p.actual)<=10;
+if(closestToActual){_.adaptScore++;sfxGood();spawnParticles(480,200,'#f7b731',10);}else{sfxBad();}
+_.adaptTotal++;
+$('#ad-fb',area).innerHTML='<div class="text s" style="color:'+(closestToActual?'#00b894':'#e84393')+'">'+
+'Actual: <b>'+p.actual+'%</b>'+(closestToActual?' \u2705':' \u274C You overestimated!')+'</div>'+
+'<div class="meter" style="max-width:300px;margin:8px auto"><div class="fill" style="width:'+p.actual+'%;background:#e84393"></div></div>'+
+'<button class="btn xs" id="ad-next" style="margin-top:8px">next \u2192</button>';
+freshBtn('ad-next',area).addEventListener('click',function(){pi++;showPoint();});
+});opts.appendChild(b);});}
+showPoint();}
+showScenario();}});
+
+// ---- 6: THE COMPARISON TRAP ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Comparison Trap</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Your life hasn\'t changed. Only the comparison has. Watch your satisfaction respond to <b>nothing real</b>.</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="compare-area"></div></div>';},
+onShow:function(el){
+var area=$('#compare-area',el);
+var comparisons=[
+{label:'You earn $75k. You learn your neighbor earns $50k.',effect:+20,response:'Satisfied \u2014 you\'re "ahead"'},
+{label:'Same $75k. You learn your colleague earns $120k.',effect:-30,response:'Dissatisfied \u2014 you\'re "behind"'},
+{label:'Same $75k. You scroll Instagram: everyone seems richer.',effect:-25,response:'Anxious \u2014 you feel poor'},
+{label:'Same $75k. You volunteer at a shelter.',effect:+15,response:'Grateful \u2014 you have so much'}
+];
+var ci=0,baseSat=60;
+area.innerHTML='<div style="margin-bottom:6px;font-size:14px;color:#888">Your life satisfaction (nothing actually changed):</div>'+
+'<div class="meter" style="max-width:500px;margin-bottom:14px"><div class="fill" id="comp-fill" style="width:60%;background:#e84393"></div></div>'+
+'<div id="comp-label" style="text-align:center;font-size:15px;color:#888;margin-bottom:12px">60% \u2014 Your baseline</div>'+
+'<div id="comp-rounds"></div>';
+var fillEl=$('#comp-fill',area);
+var labelEl=$('#comp-label',area);
+var rounds=$('#comp-rounds',area);
+function showComparison(){if(ci>=comparisons.length){
+_.compareScore++;_.compareTotal++;
+rounds.innerHTML='<div class="text s" style="background:#fff8e1;padding:14px;border-radius:12px;border-left:4px solid #f7b731;text-align:left">'+
+'Your salary never changed. Your house, health, relationships \u2014 all the same. Only the <span class="c-desire">comparison</span> moved. Seneca: "It is not the man who has too little who is poor, but the one who craves more."</div>'+
+'<div style="margin-top:12px;text-align:center"><button class="btn desire sm" onclick="sfxClick();_next()">hidden costs \u2192</button></div>';return;}
+var c=comparisons[ci];
+rounds.innerHTML='<div style="background:#f8f9fa;border:2px solid #e84393;border-radius:10px;padding:12px 16px;margin-bottom:10px;cursor:pointer;transition:all 0.3s" id="comp-card">'+
+'<div style="font-size:16px">'+c.label+'</div>'+
+'<div style="font-size:13px;color:#888;margin-top:4px">Click to see the effect</div></div>';
+freshBtn('comp-card',rounds).addEventListener('click',function(){
+sfxReveal();ci++;
+baseSat=Math.max(10,Math.min(90,baseSat+c.effect));
+fillEl.style.width=baseSat+'%';
+labelEl.textContent=baseSat+'% \u2014 '+c.response;
+spawnParticles(480,100,c.effect>0?'#00b894':'#e84393',10);
+setTimeout(function(){showComparison();},1200);
+});}
+showComparison();}});
+
+// ---- 7: HIDDEN COSTS OF WEALTH ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Hidden Costs of Wealth</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Acquire wealth. Watch the hidden costs appear. Is the net benefit what you expected?</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="costs-area"></div></div>';},
+onShow:function(el){
+var area=$('#costs-area',el);
+var items=[
+{benefit:'High-paying job (+$150k)',cost:'60-hour weeks, constant stress, missed family events',net:'+$150k, -time, -health, -relationships'},
+{benefit:'Luxury house (+$2M)',cost:'Mortgage anxiety, maintenance burden, fear of market crash',net:'+status, -peace of mind, -flexibility'},
+{benefit:'Investment portfolio (+$500k)',cost:'Daily market anxiety, obsessive checking, fear of loss',net:'+paper wealth, -present-moment enjoyment'},
+{benefit:'Designer wardrobe',cost:'Comparison anxiety, fashion obsolescence, storage clutter',net:'+brief admiration, -lasting contentment'}
+];
+var revealed=0;
+area.innerHTML='<div style="display:flex;flex-direction:column;gap:10px" id="cost-cards"></div>'+
+'<div id="cost-fb" style="margin-top:12px;text-align:center"></div>';
+var cardsEl=$('#cost-cards',area);
+var fbEl=$('#cost-fb',area);
+items.forEach(function(it){
+var card=mk('div','','<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#f0efff;border:2px solid #6c5ce7;border-radius:12px;cursor:pointer;transition:all 0.3s" class="cost-row">'+
+'<div><div style="font-weight:700;color:#6c5ce7">'+it.benefit+'</div>'+
+'<div style="font-size:14px;color:#888" class="cost-hidden">Hidden costs: ???</div></div>'+
+'<div style="font-size:13px;color:#888">click to reveal</div></div>');
+var row=$('.cost-row',card);
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+this.style.borderColor='#e84393';this.style.background='#fef0f7';
+var hidden=$('.cost-hidden',card);
+hidden.innerHTML='<span style="color:#d63031">Cost: '+it.cost+'</span><br><span style="color:#e84393;font-weight:600">Net: '+it.net+'</span>';
+revealed++;sfxReveal();spawnParticles(480,row.offsetTop+60,'#6c5ce7',10);
+if(revealed>=items.length){
+fbEl.innerHTML='<div class="text s" style="color:#6c5ce7;font-weight:600;margin-bottom:8px">"Once we have money, we worry about keeping it, are anxious for more of it, and feel pain when it is lost." \u2014 Seneca</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">natural vs artificial \u2192</button>';}
+});
+cardsEl.appendChild(card);
+});}});
+
+// ---- 8: NATURAL VS ARTIFICIAL ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Natural vs. Artificial Desires</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Sort each desire: <span class="c-sated">Natural</span> (bounded, satisfiable) or <span class="c-desire">Artificial</span> (unbounded, insatiable).</div>'+
+'<div id="nat-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#nat-area',el);area.innerHTML='';
+var items=[
+{text:'Food when hungry',answer:'natural',explain:'Hunger has a natural limit. You eat, you\'re full.'},
+{text:'A bigger house than your neighbor\'s',answer:'artificial',explain:'There\'s always a bigger house. The desire has no natural endpoint.'},
+{text:'Shelter from the elements',answer:'natural',explain:'A roof satisfies. Additions are preference, not need.'},
+{text:'More followers than last month',answer:'artificial',explain:'The number can always be higher. The goalpost always moves.'},
+{text:'Rest when tired',answer:'natural',explain:'Sleep has a natural measure. You wake refreshed.'},
+{text:'Being richer than your peers',answer:'artificial',explain:'Relative wealth has no ceiling. "Wealth consists not in having great possessions, but in having few wants." \u2014 Epictetus'},
+{text:'Friendship and companionship',answer:'natural',explain:'A natural human need with natural satisfaction.'},
+{text:'Universal fame and admiration',answer:'artificial',explain:'Always someone who doesn\'t know you. Always someone more famous.'}
+];
+var ii=0;
+function showItem(){if(ii>=items.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.naturalScore+'/'+_.naturalTotal+'</b> \u2014 Natural desires have a ceiling. Artificial desires are bottomless. The Stoic focuses on the first and releases the second.</div>'+
+'<div style="margin-top:12px"><button class="btn desire sm" onclick="sfxClick();_next()">moderation \u2192</button></div>';return;}
+var it=items[ii];
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:center;font-size:18px;font-weight:700">'+(ii+1)+'/'+items.length+': '+it.text+'</div>'+
+'<div style="display:flex;gap:12px;justify-content:center;margin-bottom:8px">'+
+'<button class="btn xs sated" id="nat-natural">\u{1F331} Natural</button>'+
+'<button class="btn xs desire" id="nat-artificial">\u{1F4A0} Artificial</button></div>'+
+'<div id="nat-fb"></div>';
+['nat-natural','nat-artificial'].forEach(function(bid){
+freshBtn(bid,area).addEventListener('click',function(){
+var picked=bid==='nat-natural'?'natural':'artificial';
+var correct=picked===it.answer;
+if(correct){_.naturalScore++;sfxGood();spawnParticles(480,200,'#00b894',10);}else{sfxBad();}
+_.naturalTotal++;
+$('#nat-fb',area).innerHTML='<div class="text s" style="color:'+(correct?'#00b894':'#d63031')+';font-size:15px">'+
+(correct?'\u2705 ':'\u274C ')+it.explain+'</div>'+
+'<button class="btn xs" id="nat-next" style="margin-top:8px">next \u2192</button>';
+freshBtn('nat-next',area).addEventListener('click',function(){ii++;showItem();});
+});});}
+showItem();}});
+
+// ---- 9: MODERATION AS ENHANCEMENT ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Moderation as Enhancement</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">The glutton vs. the moderate. Who enjoys more <b>total</b> pleasure over time?</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="mod-area"></div></div>';},
+onShow:function(el){
+var area=$('#mod-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center">'+
+'<div style="font-weight:700;color:#e84393;margin-bottom:8px">The Glutton</div>'+
+'<div style="display:flex;gap:3px;align-items:flex-end;justify-content:center;height:100px" id="glut-bars"></div>'+
+'<div style="font-size:13px;color:#888;margin-top:6px">Pleasure per meal over 10 meals</div></div>'+
+'<div style="flex:1;text-align:center">'+
+'<div style="font-weight:700;color:#00b894;margin-bottom:8px">The Moderate</div>'+
+'<div style="display:flex;gap:3px;align-items:flex-end;justify-content:center;height:100px" id="mod-bars"></div>'+
+'<div style="font-size:13px;color:#888;margin-top:6px">Pleasure per meal over 10 meals</div></div></div>'+
+'<div id="mod-calc" style="text-align:center;margin-bottom:12px"></div>'+
+'<div id="mod-pick" style="text-align:center;margin-bottom:10px"></div>'+
+'<div id="mod-fb" style="text-align:center"></div>';
+var glutBars=$('#glut-bars',area);
+var modBars=$('#mod-bars',area);
+var glutTotal=0,modTotal=0;
+for(var i=0;i<10;i++){
+var gv=Math.max(10,95-i*10);glutTotal+=gv;
+var mv=70+Math.round(Math.random()*10-5);modTotal+=mv;
+var gb=mk('div','','');gb.style.cssText='width:18px;background:#e84393;border-radius:3px 3px 0 0;height:'+gv+'%;transition:height 0.5s;opacity:'+(1-i*0.05);
+var mb=mk('div','','');mb.style.cssText='width:18px;background:#00b894;border-radius:3px 3px 0 0;height:'+mv+'%;transition:height 0.5s';
+glutBars.appendChild(gb);modBars.appendChild(mb);
+}
+$('#mod-calc',area).innerHTML='<div style="font-size:15px;color:#888">Total pleasure: <b style="color:#e84393">Glutton: '+glutTotal+'</b> vs <b style="color:#00b894">Moderate: '+modTotal+'</b></div>';
+$('#mod-pick',area).innerHTML='<button class="btn xs desire" id="mod-glut">Glutton wins</button> '+
+'<button class="btn xs sated" id="mod-mod">Moderate wins</button>';
+var fb=$('#mod-fb',area);
+freshBtn('mod-glut',area).addEventListener('click',function(){sfxBad();_.moderateScore+=0;_.moderateTotal++;
+fb.innerHTML='<div class="text s" style="color:#e84393">Look again \u2014 the glutton\'s pleasure crashes. The moderate\'s stays high. Steady enjoyment beats declining excess.</div>'+
+'<div style="margin-top:10px"><button class="btn desire sm" onclick="sfxClick();_next()">the grip slider \u2192</button></div>';});
+freshBtn('mod-mod',area).addEventListener('click',function(){sfxGood();_.moderateScore++;_.moderateTotal++;spawnParticles(480,200,'#00b894',15);
+fb.innerHTML='<div class="text s" style="color:#00b894;font-weight:600">The moderate wins in total pleasure AND consistency. Moderation isn\'t sacrifice \u2014 it\'s <b>strategy</b>.</div>'+
+'<div style="margin-top:10px"><button class="btn desire sm" onclick="sfxClick();_next()">the grip slider \u2192</button></div>';});
+}});
+
+// ---- 10: DETACHMENT WITH USE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Grip Slider</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">How tightly do you hold things? Drag to find the Stoic sweet spot.</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="grip-area"></div></div>';},
+onShow:function(el){
+var area=$('#grip-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;align-items:center;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center" id="grip-visual"></div>'+
+'<div style="flex:1">'+
+'<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">'+
+'<span style="font-size:13px;color:#00b894;font-weight:700">Open</span>'+
+'<input type="range" id="grip-slider" min="0" max="100" value="50" style="flex:1"/>'+
+'<span style="font-size:13px;color:#d63031;font-weight:700">Clenched</span></div>'+
+'<div id="grip-labels" style="font-size:14px;color:#888;text-align:center"></div></div></div>'+
+'<div id="grip-result" style="text-align:center"></div>';
+var slider=$('#grip-slider',area);
+var visual=$('#grip-visual',area);
+var labels=$('#grip-labels',area);
+var result=$('#grip-result',area);
+function render(v){
+var enjoyment,anxiety,label;
+if(v<20){enjoyment=10;anxiety=0;label='Nothing held. No enjoyment, but no anxiety either.';}
+else if(v<45){enjoyment=70;anxiety=10;label='Light hold. Enjoying without dependence. The Stoic zone.';}
+else if(v<65){enjoyment=80;anxiety=40;label='Moderate grip. Good enjoyment, growing anxiety about loss.';}
+else if(v<85){enjoyment=60;anxiety=70;label='Tight grip. Anxiety overtakes enjoyment.';}
+else{enjoyment=30;anxiety=95;label='Clenched fist. Maximum anxiety. "What if I lose this?"';}
+var handEmoji=v<20?'\u{270B}':v<45?'\u{1F91A}':v<65?'\u{1F91C}':'\u270A';
+visual.innerHTML='<div style="font-size:64px">'+handEmoji+'</div>'+
+'<div style="margin-top:8px"><div style="font-size:12px;color:#00b894;margin-bottom:2px">Enjoyment: '+enjoyment+'%</div>'+
+'<div class="meter" style="height:12px;margin-bottom:4px"><div class="fill" style="width:'+enjoyment+'%;background:#00b894"></div></div>'+
+'<div style="font-size:12px;color:#d63031;margin-bottom:2px">Anxiety: '+anxiety+'%</div>'+
+'<div class="meter" style="height:12px"><div class="fill" style="width:'+anxiety+'%;background:#d63031"></div></div></div>';
+labels.textContent=label;
+if(v>=20&&v<45){
+result.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">The Stoic sweet spot: enjoy without clinging. Hold lightly.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">the enough line \u2192</button>';
+}else{result.innerHTML='';}
+}
+render(50);
+slider.addEventListener('input',function(){sfxClick();render(parseInt(this.value));});
+}});
+
+// ---- 11: THE ENOUGH LINE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Enough Line</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Two paths to contentment: acquire more, or want less. Which is faster?</div>'+
+'<div class="fi d2" style="margin-top:14px;width:100%;max-width:680px" id="enough-area"></div></div>';},
+onShow:function(el){
+var area=$('#enough-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center;padding:16px;background:#fef0f7;border:2px solid #e84393;border-radius:14px;cursor:pointer;transition:all 0.3s" id="path-acquire">'+
+'<div style="font-size:36px">\u{1F4B0}</div>'+
+'<div style="font-weight:700;color:#e84393;margin-top:4px">Acquire More</div>'+
+'<div style="font-size:14px;color:#666;margin-top:6px">Chase satisfaction by getting more things</div>'+
+'<div style="font-size:12px;color:#888;margin-top:4px">Speed: ??? \u2022 Success rate: ???</div></div>'+
+'<div style="flex:1;text-align:center;padding:16px;background:#e6fff9;border:2px solid #00b894;border-radius:14px;cursor:pointer;transition:all 0.3s" id="path-want">'+
+'<div style="font-size:36px">\u{1F9D8}</div>'+
+'<div style="font-weight:700;color:#00b894;margin-top:4px">Want Less</div>'+
+'<div style="font-size:14px;color:#666;margin-top:6px">Move the target closer to where you already stand</div>'+
+'<div style="font-size:12px;color:#888;margin-top:4px">Speed: ??? \u2022 Success rate: ???</div></div></div>'+
+'<div id="enough-fb" style="text-align:center"></div>';
+var fb=$('#enough-fb',area);
+freshBtn('path-acquire',area).addEventListener('click',function(){
+sfxBad();_.enoughScore+=0;_.enoughTotal++;
+this.querySelector('div:last-child').textContent='Speed: Slow \u2022 Success rate: Low';
+this.style.opacity='0.6';
+fb.innerHTML='<div class="text s" style="color:#e84393;margin-bottom:8px">The goalposts keep moving. You acquire, adapt, want more. Endless treadmill.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">would a Stoic...? \u2192</button>';});
+freshBtn('path-want',area).addEventListener('click',function(){
+sfxGood();_.enoughScore++;_.enoughTotal++;spawnParticles(480,200,'#00b894',20);
+this.querySelector('div:last-child').textContent='Speed: Instant \u2022 Success rate: 100%';
+fb.innerHTML='<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">"There is no difference between having something and not caring whether you have it." \u2014 Seneca. Wanting less is the fastest path to enough.</div>'+
+'<button class="btn desire sm" onclick="sfxClick();_next()">would a Stoic...? \u2192</button>';});
+}});
+
+// ---- 12: WOULD A STOIC...? ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Would a Stoic...?</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Fun quiz with surprising answers. Stoics aren\'t ascetics!</div>'+
+'<div id="stoic-quiz" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#stoic-quiz',el);area.innerHTML='';
+var questions=[
+{q:'Would a Stoic enjoy a great meal?',a:'yes',explain:'Absolutely. Seneca ate well. The key: enjoy without depending on it. "Snatch the pleasures." \u2014 Seneca'},
+{q:'Would a Stoic drink wine?',a:'yes',explain:'Yes! Seneca drank. Cato was famously known for drinking. Moderation, not abstinence.'},
+{q:'Would a Stoic be wealthy?',a:'yes',explain:'Seneca was one of the richest men in Rome. The Stoic objection isn\'t to having wealth, but to being enslaved by it.'},
+{q:'Would a Stoic attend parties?',a:'yes',explain:'Of course. Stoics are social beings. "We are born for community." \u2014 Marcus Aurelius'},
+{q:'Would a Stoic feel joy?',a:'yes',explain:'"This is the first promise philosophy holds out: fellow-feeling, humanity, sociability." Stoics seek joy \u2014 the stable kind, from within.'}
+];
+var qi=0;
+function showQ(){if(qi>=questions.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'Stoicism isn\'t about denying pleasure. It\'s about <b>not depending on it</b>. Enjoy everything. Need nothing.</div>'+
+'<div style="margin-top:12px"><button class="btn desire sm" onclick="sfxClick();_next()">choose your wisdom \u2192</button></div>';return;}
+var q=questions[qi];
+area.innerHTML='<div style="text-align:center;font-size:20px;font-weight:700;margin-bottom:16px;padding:16px;background:#f8f9fa;border-radius:12px">'+q.q+'</div>'+
+'<div style="display:flex;gap:16px;justify-content:center;margin-bottom:10px">'+
+'<button class="btn xs sated" id="sq-yes">\u2705 Yes</button>'+
+'<button class="btn xs" id="sq-no" style="background:#ffe6e6;border-color:#d63031;color:#d63031">\u274C No</button></div>'+
+'<div id="sq-fb"></div>';
+['sq-yes','sq-no'].forEach(function(bid){
+freshBtn(bid,area).addEventListener('click',function(){
+var picked=bid==='sq-yes'?'yes':'no';
+var correct=picked===q.a;
+if(correct){sfxGood();spawnParticles(480,200,'#00b894',12);}else{sfxBad();}
+$('#sq-fb',area).innerHTML='<div class="text s" style="color:'+(correct?'#00b894':'#d63031')+'">'+
+(correct?'\u2705 Correct! ':'\u274C Surprise! ')+q.explain+'</div>'+
+'<button class="btn xs" id="sq-next" style="margin-top:8px">next \u2192</button>';
+freshBtn('sq-next',area).addEventListener('click',function(){qi++;showQ();});
+});});}
+showQ();}});
+
+// ---- 13: CHOOSE YOUR WISDOM ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Choose Your Wisdom</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Select the quote that resonates most. It will appear on your profile.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="quote-area"></div></div>';},
+onShow:function(el){
+var area=$('#quote-area',el);area.innerHTML='';
+var quotes=[
+'"Who was ever satisfied, after attainment, with that which loomed up large as he prayed for it?" \u2014 Seneca',
+'"Wealth consists not in having great possessions, but in having few wants." \u2014 Epictetus',
+'"It is not the man who has too little who is poor, but the one who craves more." \u2014 Seneca',
+'"No person has the power to have everything they want, but it is in their power not to want what they don\'t have." \u2014 Seneca',
+'"The point is not how long you live, but how nobly." \u2014 Seneca'
+];
+quotes.forEach(function(q,i){
+var card=mk('div','sc-card','<div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px;cursor:pointer" id="star-'+i+'">\u2606</span><span style="font-style:italic">'+q+'</span></div>');
+card.addEventListener('click',function(){
+$$('.sc-card',area).forEach(function(c){c.classList.remove('correct');c.querySelector('span').textContent='\u2606';});
+card.classList.add('correct');
+card.querySelector('#star-'+i).textContent='\u2605';
+_.favQuote=q;sfxClick();
+if(!$('#quote-next',area)){var wrap=document.createElement('div');wrap.style.marginTop='12px';wrap.id='quote-next-wrap';wrap.innerHTML='<button class="btn sm desire" id="quote-next" onclick="sfxClick();_next()">see your profile \u2192</button>';area.appendChild(wrap);}
+});
+area.appendChild(card);
+});}});
+
+// ---- 14: SUMMARY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Desire Engine Framework</div>'+
+'<div class="fi d1" style="margin-top:16px;max-width:600px">'+
+'<div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">'+
+'<div style="padding:10px 16px;background:#fef0f7;border:2px solid #e84393;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#e84393">Treadmill</div><div style="font-size:13px;color:#888">More never satisfies</div></div>'+
+'<div style="font-size:20px;color:#aaa">+</div>'+
+'<div style="padding:10px 16px;background:#fff8e1;border:2px solid #f7b731;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#f7b731">Adaptation</div><div style="font-size:13px;color:#888">Joy always fades</div></div>'+
+'<div style="font-size:20px;color:#aaa">=</div>'+
+'<div style="padding:10px 16px;background:#e6fff9;border:2px solid #00b894;border-radius:10px;text-align:center">'+
+'<div style="font-weight:700;color:#00b894">Enough</div><div style="font-size:13px;color:#888">Want less, enjoy more</div></div></div>'+
+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+'<div style="background:#f0efff;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#6c5ce7">Hidden Costs</b><br>Wealth costs peace</div>'+
+'<div style="background:#f0f7ff;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#0984e3">Moderation</b><br>Enhances pleasure</div>'+
+'<div style="background:#e6fff9;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#00b894">Light Grip</b><br>Enjoy without needing</div>'+
+'<div style="background:#fef0f7;border-radius:8px;padding:10px;text-align:center;font-size:14px"><b style="color:#e84393">Natural Desires</b><br>Have ceilings. Artificial don\'t.</div></div></div>'+
+'<div class="text s fi d2" style="margin-top:14px;max-width:520px">The desire engine runs on the illusion that the next thing will finally satisfy you. <span class="c-sated">Step off the treadmill.</span></div>'+
+'<div class="fi d3" style="margin-top:14px"><button class="btn sm desire" onclick="sfxClick();_next()">see your profile \u2192</button></div></div>';}});
+
+// ---- 15: PROFILE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt" style="overflow-y:auto">'+
+'<div class="text l fi" style="margin-top:14px">Your Desire Profile</div>'+
+'<div id="profile-area" class="fi d1" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){var area=$('#profile-area',el);
+var tm=_.treadmillTotal?_.treadmillScore/_.treadmillTotal:0;
+var ad=_.adaptTotal?_.adaptScore/_.adaptTotal:0;
+var cm=_.compareTotal?_.compareScore/_.compareTotal:0;
+var nt=_.naturalTotal?_.naturalScore/_.naturalTotal:0;
+var md=_.moderateTotal?_.moderateScore/_.moderateTotal:0;
+var en=_.enoughTotal?_.enoughScore/_.enoughTotal:0;
+var overall=(tm+ad+cm+nt+md+en)/6;
+var profile,desc,emoji;
+if(overall>=0.75){profile='Sage of Enough';emoji='\u{1F9D8}';desc='You see through the desire engine. Treadmills, adaptation, comparisons \u2014 none can fool you. You hold lightly and enjoy deeply.';}
+else if(overall>=0.45){profile='The Moderate';emoji='\u2696\uFE0F';desc='You\'re learning to balance want and contentment. Keep practicing \u2014 the sweet spot of "enough" is getting closer.';}
+else{profile='The Thirsty';emoji='\u{1F4A7}';desc='The fever drink still tempts you. Return and practice \u2014 even Seneca had to remind himself daily.';}
+function bar(label,val,color){
+return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'+
+'<div style="width:120px;font-size:14px;font-weight:600;text-align:right">'+label+'</div>'+
+'<div style="flex:1;background:#f0f0f0;border-radius:10px;height:18px;overflow:hidden">'+
+'<div style="height:100%;width:'+Math.round(val*100)+'%;background:'+color+';border-radius:10px;transition:width 1s"></div></div>'+
+'<div style="width:40px;font-size:14px;font-weight:700">'+Math.round(val*100)+'%</div></div>';}
+area.innerHTML='<div style="text-align:center;margin-bottom:16px"><div style="font-size:52px">'+emoji+'</div>'+
+'<div class="text xl">'+profile+'</div>'+
+'<div class="text s" style="color:#666;max-width:500px;margin:8px auto 0">'+desc+'</div></div>'+
+'<div style="max-width:500px;margin:0 auto">'+
+bar('Treadmill',tm,'#e84393')+
+bar('Adaptation',ad,'#f7b731')+
+bar('Comparison',cm,'#6c5ce7')+
+bar('Natural/Artificial',nt,'#00b894')+
+bar('Moderation',md,'#0984e3')+
+bar('Enough',en,'#00b894')+
+'<div style="margin-top:8px;padding-top:8px;border-top:2px solid #eee">'+bar('Overall',overall,'#1a1a2e')+'</div></div>'+
+(_.favQuote?'<div style="margin-top:14px;text-align:center;font-style:italic;color:#666;font-size:15px;max-width:450px;margin-left:auto;margin-right:auto">Your chosen wisdom:<br><span style="color:#e84393;font-weight:600">'+_.favQuote+'</span></div>':'')+
+'<div style="margin-top:14px;text-align:center"><button class="btn sm desire" onclick="sfxClick();_next()">credits \u2192</button></div>';}});
+
+// ---- 16: CREDITS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgTreadmill(120,90)+'</div>'+
+'<div class="text l fi d1">The Desire Engine</div>'+
+'<div class="text s fi d1" style="margin-top:8px;color:#888">An explorable explanation</div>'+
+'<div class="text s fi d2" style="margin-top:18px;max-width:500px;text-align:left;color:#666;line-height:1.7">'+
+'<b>Based on:</b><br>'+
+'\u2022 <i>The Practicing Stoic</i> by Ward Farnsworth \u2014 Chapters 5 & 6<br>'+
+'\u2022 Seneca \u2014 <i>Letters</i> and <i>Essays</i><br>'+
+'\u2022 Epictetus \u2014 <i>Discourses</i><br>'+
+'\u2022 Marcus Aurelius \u2014 <i>Meditations</i><br><br>'+
+'<b>Inspired by:</b><br>'+
+'\u2022 Nicky Case \u2014 Explorable explanations format<br><br>'+
+'<b>Built with:</b> Vanilla HTML, CSS, JS<br>No frameworks. No dependencies. Just a browser.</div>'+
+'<div class="fi d3" style="margin-top:18px"><button class="btn sm desire" onclick="goTo(0)">play again \u21BA</button></div></div>';}});
+
+/* ---- init ---- */
+buildDots();goTo(0,true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>The Reputation Game — What Others Think & Valuation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f1a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+#wrapper{position:absolute;top:50%;left:50%;width:960px;height:600px;transform-origin:center center}
+#slideshow{position:relative;width:960px;height:540px;background:#fff;overflow:hidden}
+canvas#fx{position:absolute;top:0;left:0;width:960px;height:540px;z-index:90;pointer-events:none}
+.slide{position:absolute;top:0;left:0;width:100%;height:100%;display:none;opacity:0;transition:opacity 0.4s}
+.slide.active{display:block;opacity:1}
+.slide-content{position:absolute;left:80px;width:800px;top:0;height:100%;display:flex;flex-direction:column;overflow-y:auto;padding:18px 0}
+.slide-content.vc{justify-content:safe center;align-items:center;text-align:center}
+.slide-content.vt{justify-content:flex-start;align-items:center;text-align:center}
+#footer{width:960px;height:60px;background:#1a1a2e;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #555;cursor:pointer;transition:all 0.3s}
+.dot:hover{border-color:#aaa}
+.dot.active{background:#e84393;border-color:#e84393}
+.dot.visited{background:rgba(232,67,147,0.35);border-color:#e84393}
+#snd-btn{position:absolute;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#888;padding:8px}
+#snd-btn.on{color:#fff}
+.title-text{font-size:42px;font-weight:800;letter-spacing:-1px;color:#1a1a2e}
+.text{font-size:22px;line-height:1.5;color:#333}
+.text.s{font-size:18px}
+.text.l{font-size:28px;font-weight:700}
+.text.xl{font-size:34px;font-weight:800}
+.c-fame{color:#e84393}
+.c-conform{color:#e17055}
+.c-insult{color:#d63031}
+.c-value{color:#00b894}
+.c-time{color:#f7b731}
+.c-mirror{color:#6c5ce7}
+.c-good{color:#00b894}
+.c-bad{color:#d63031}
+.btn{display:inline-block;padding:12px 32px;border-radius:12px;font-size:20px;font-weight:700;cursor:pointer;border:2px solid #1a1a2e;background:#fff;color:#1a1a2e;transition:all 0.15s;text-align:center;line-height:1.3}
+.btn:hover{transform:scale(1.04)}
+.btn.fame{background:#e84393;color:#fff;border-color:#e84393}
+.btn.conform{background:#e17055;color:#fff;border-color:#e17055}
+.btn.value{background:#00b894;color:#fff;border-color:#00b894}
+.btn.mirror{background:#6c5ce7;color:#fff;border-color:#6c5ce7}
+.btn.time{background:#f7b731;color:#fff;border-color:#f7b731}
+.btn.sm{font-size:18px;padding:8px 24px}
+.btn.xs{font-size:15px;padding:6px 18px}
+.btn.disabled{opacity:0.4;pointer-events:none}
+.fi{animation:fadeUp 0.5s ease forwards}
+.d1{animation-delay:0.25s;opacity:0}
+.d2{animation-delay:0.5s;opacity:0}
+.d3{animation-delay:0.75s;opacity:0}
+.d4{animation-delay:1s;opacity:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.sc-card{background:#f8f9fa;border:2px solid #ddd;border-radius:12px;padding:14px 18px;cursor:pointer;transition:all 0.2s;text-align:left;font-size:16px;line-height:1.4}
+.sc-card:hover{border-color:#6c5ce7;background:#f0efff}
+.sc-card.correct{border-color:#00b894;background:#e6fff9}
+.sc-card.wrong{border-color:#d63031;background:#ffe6e6}
+.sc-card.picked{border-width:3px}
+.meter{height:20px;border-radius:10px;overflow:hidden;background:#f0f0f0;position:relative}
+.meter .fill{height:100%;border-radius:10px;transition:width 0.5s}
+</style>
+</head>
+<body>
+<div id="wrapper">
+<div id="slideshow" role="main"><canvas id="fx" width="960" height="540"></canvas></div>
+<div id="footer" role="navigation"><button id="snd-btn" class="on">&#x1F50A;</button></div>
+</div>
+<script>
+(function(){
+'use strict';
+var wrapper=document.getElementById('wrapper');
+function resize(){var vw=window.innerWidth,vh=window.innerHeight;var s=Math.min(vw/960,vh/600);wrapper.style.transform='translate(-50%,-50%) scale('+s+')';}
+window.addEventListener('resize',resize);resize();
+
+var audioCtx=null,soundOn=true;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,d,t,v){if(!soundOn||!audioCtx)return;var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=v||0.08;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}
+function sfxClick(){playTone(600,0.08,'square',0.06);}
+function sfxGood(){playTone(523,0.15);setTimeout(function(){playTone(659,0.15);},120);setTimeout(function(){playTone(784,0.15);},240);}
+function sfxBad(){playTone(300,0.2,'sawtooth',0.06);setTimeout(function(){playTone(200,0.25,'sawtooth',0.06);},100);}
+function sfxSlide(){playTone(350,0.12,'triangle',0.05);}
+function sfxReveal(){playTone(440,0.12);setTimeout(function(){playTone(554,0.12);},100);}
+var sndBtn=document.getElementById('snd-btn');
+sndBtn.addEventListener('click',function(){soundOn=!soundOn;sndBtn.textContent=soundOn?'\u{1F50A}':'\u{1F507}';sndBtn.classList.toggle('on',soundOn);});
+
+var fxCanvas=document.getElementById('fx'),fxCtx=fxCanvas.getContext('2d');
+var particles=[];
+function spawnParticles(x,y,color,count){for(var i=0;i<(count||20);i++){var a=Math.random()*Math.PI*2,sp=1+Math.random()*3;particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:0.015+Math.random()*0.02,size:2+Math.random()*4,color:color});}}
+var wipeProg=-1,wipeDir=1,wipeCallback=null;
+function startWipe(cb){wipeProg=0;wipeDir=1;wipeCallback=cb;}
+var lastFrame=0;
+function fxLoop(ts){requestAnimationFrame(fxLoop);var dt=Math.min((ts-lastFrame)/16.67,3);lastFrame=ts;fxCtx.clearRect(0,0,960,540);
+particles.forEach(function(p){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.08*dt;p.life-=p.decay*dt;if(p.life>0){fxCtx.globalAlpha=p.life;fxCtx.fillStyle=p.color;fxCtx.beginPath();fxCtx.arc(p.x,p.y,p.size,0,Math.PI*2);fxCtx.fill();}});
+fxCtx.globalAlpha=1;particles=particles.filter(function(p){return p.life>0;});
+if(wipeProg>=0){var w=960;if(wipeDir===1){wipeProg+=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(0,0,w*Math.min(wipeProg,1),540);if(wipeProg>=1){wipeDir=-1;if(wipeCallback){wipeCallback();wipeCallback=null;}}}else{wipeProg-=0.045*dt;fxCtx.fillStyle='#1a1a2e';fxCtx.fillRect(w*(1-Math.max(wipeProg,0)),0,w*Math.max(wipeProg,0),540);if(wipeProg<=0)wipeProg=-1;}}}
+requestAnimationFrame(fxLoop);
+
+var _={currentSlide:0,maxVisited:0,
+conformScore:0,conformTotal:0,
+insultScore:0,insultTotal:0,
+timeScore:0,timeTotal:0,
+doubleScore:0,doubleTotal:0,
+integrityScore:0,integrityTotal:0,
+integrityHidden:0,
+rankScore:0,rankTotal:0,
+favQuote:''};
+
+var $=function(s,c){return(c||document).querySelector(s);};
+var $$=function(s,c){return[].slice.call((c||document).querySelectorAll(s));};
+var slideshow=$('#slideshow'),footer=$('#footer'),SLIDES=[];
+function mk(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+function freshBtn(id,par){var old=$('#'+id,par);if(!old)return null;var n=old.cloneNode(true);old.parentNode.replaceChild(n,old);return n;}
+
+function goTo(i,skip){if(i<0||i>=SLIDES.length)return;var prev=_.currentSlide;_.currentSlide=i;if(i>_.maxVisited)_.maxVisited=i;
+function doSwitch(){$$('.slide',slideshow).forEach(function(s){s.classList.remove('active');});var sl=SLIDES[i];
+if(!sl.el){sl.el=mk('div','slide');sl.el.setAttribute('role','region');sl.el.setAttribute('aria-label','Slide '+(i+1));slideshow.appendChild(sl.el);sl.build(sl.el);}
+sl.el.classList.add('active');if(sl.onShow)sl.onShow(sl.el);updateDots();sfxSlide();}
+if(skip||prev===i)doSwitch();else startWipe(doSwitch);}
+function next(){goTo(_.currentSlide+1);}
+function resetGame(){_.currentSlide=0;_.maxVisited=0;_.conformScore=0;_.conformTotal=0;_.insultScore=0;_.insultTotal=0;_.timeScore=0;_.timeTotal=0;_.doubleScore=0;_.doubleTotal=0;_.integrityScore=0;_.integrityTotal=0;_.integrityHidden=0;_.rankScore=0;_.rankTotal=0;_.favQuote='';SLIDES.forEach(function(sl){if(sl.el){sl.el.remove();sl.el=null;}});buildDots();goTo(0);}
+window._next=next;window.goTo=goTo;window.sfxClick=sfxClick;window.resetGame=resetGame;
+
+document.addEventListener('keydown',function(e){initAudio();
+if(e.key==='ArrowRight'||e.key===' '||e.key==='Enter'){var sl=SLIDES[_.currentSlide];if(!sl||!sl.el)return;var btns=$$('.btn:not(.disabled)',sl.el);var b=btns[btns.length-1];if(b){b.click();e.preventDefault();}}
+if(e.key==='ArrowLeft'){if(_.currentSlide>0)goTo(_.currentSlide-1);}});
+document.addEventListener('click',function(){initAudio();},{once:true});
+document.addEventListener('touchstart',function(){initAudio();},{once:true});
+
+function buildDots(){$$('.dot',footer).forEach(function(d){d.remove();});SLIDES.forEach(function(_s,i){var d=mk('div','dot');d.setAttribute('aria-label','Go to slide '+(i+1));d.setAttribute('role','button');d.addEventListener('click',function(){sfxClick();goTo(i);});footer.insertBefore(d,sndBtn);});}
+function updateDots(){$$('.dot',footer).forEach(function(d,i){d.className='dot'+(i===_.currentSlide?' active':'')+(i<=_.maxVisited&&i!==_.currentSlide?' visited':'');});}
+
+/* ---- SVG ---- */
+function svgMasks(w,h){
+return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 200 160" fill="none" xmlns="http://www.w3.org/2000/svg">'+
+'<ellipse cx="70" cy="80" rx="45" ry="55" fill="#fef0f7" stroke="#e84393" stroke-width="2.5"/>'+
+'<circle cx="55" cy="65" r="8" fill="#e84393" opacity="0.4"/><circle cx="85" cy="65" r="8" fill="#e84393" opacity="0.4"/>'+
+'<path d="M50 100 Q70 115 90 100" stroke="#e84393" stroke-width="2.5" fill="none" stroke-linecap="round"/>'+
+'<ellipse cx="140" cy="80" rx="45" ry="55" fill="#f0efff" stroke="#6c5ce7" stroke-width="2.5"/>'+
+'<circle cx="125" cy="65" r="8" fill="#6c5ce7" opacity="0.4"/><circle cx="155" cy="65" r="8" fill="#6c5ce7" opacity="0.4"/>'+
+'<path d="M120 100 Q140 85 160 100" stroke="#6c5ce7" stroke-width="2.5" fill="none" stroke-linecap="round"/>'+
+'<line x1="70" y1="25" x2="70" y2="5" stroke="#e84393" stroke-width="1.5" stroke-dasharray="3"/>'+
+'<line x1="140" y1="25" x2="140" y2="5" stroke="#6c5ce7" stroke-width="1.5" stroke-dasharray="3"/>'+
+'<line x1="70" y1="5" x2="105" y2="0" stroke="#888" stroke-width="1"/>'+
+'<line x1="140" y1="5" x2="105" y2="0" stroke="#888" stroke-width="1"/>'+
+'</svg>';
+}
+
+/* ================================================================ */
+
+// ---- 0: TITLE ----
+SLIDES.push({build:function(el){el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgMasks(180,145)+'</div>'+
+'<div class="title-text fi d1">The Reputation Game</div>'+
+'<div class="text s fi d2" style="margin-top:8px;font-style:italic;max-width:540px">"How much trouble he avoids by not looking to see<br>what his <span class="c-fame">neighbor</span> does or thinks."</div>'+
+'<div class="text s fi d3" style="margin-top:4px;color:#999;font-size:14px">\u2014 Marcus Aurelius, Meditations 4.18</div>'+
+'<div class="fi d4" style="margin-top:22px"><button class="btn fame" onclick="sfxClick();_next()">enter the theater</button></div>'+
+'</div>';}});
+
+// ---- 1: THE CONFORMITY ENGINE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Conformity Engine</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px"><i>"Many of our troubles may be explained by the fact that we live according to a pattern, and, instead of arranging our lives according to reason, are led astray by convention."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="conform-area"></div></div>';},
+onShow:function(el){
+var area=$('#conform-area',el);
+var scenarios=[
+{situation:'Everyone at work stays late to "look busy." You\'ve finished your work.',
+options:[
+{text:'Stay late anyway \u2014 you don\'t want to seem lazy',conform:true,explain:'Conformity. You\'re performing for an audience instead of living by reason.'},
+{text:'Leave on time. Your work speaks for itself.',conform:false,explain:'Stoic choice. "Instead of arranging our lives according to reason, we are led astray by convention." \u2014 Seneca'}]},
+{situation:'All your friends are buying luxury cars. You\'re happy with your reliable sedan.',
+options:[
+{text:'Start shopping for something more impressive',conform:true,explain:'The herd pull. Your actual needs haven\'t changed \u2014 only the comparison.'},
+{text:'Keep the sedan. Your satisfaction shouldn\'t depend on others\' purchases.',conform:false,explain:'Stoic independence from the crowd\'s valuation.'}]},
+{situation:'A controversial opinion you hold privately would be unpopular if shared.',
+options:[
+{text:'Stay silent to avoid social friction',conform:true,explain:'Conformity wins again. "We look to others when thinking about what to prefer and how to act." \u2014 Farnsworth'},
+{text:'Share it thoughtfully when relevant, accepting not everyone will agree',conform:false,explain:'The Stoic values truth over approval. "A large share of what most people say, think, and do is a product of convention."'}]}
+];
+var ri=0;
+function showRound(){if(ri>=scenarios.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.conformScore+'/'+_.conformTotal+'</b> \u2014 Convention is an engine of misjudgment. The Stoic breaks free by thinking from reason, not from the crowd.</div>'+
+'<div style="margin-top:12px"><button class="btn fame sm" onclick="sfxClick();_next()">the praise trap \u2192</button></div>';return;}
+var r=scenarios[ri];
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:left;font-size:16px">'+r.situation+'</div>'+
+'<div id="cf-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="cf-fb" style="margin-top:8px"></div>';
+var opts=$('#cf-opts',area);
+r.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){c.classList.add(r.options[ci].conform?'wrong':'correct');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(r.options[ci].conform?'#d63031':'#00b894')+'">'+r.options[ci].explain+'</div>';});
+card.classList.add('picked');
+if(!o.conform){_.conformScore++;sfxGood();spawnParticles(480,200,'#00b894',15);}else{sfxBad();}
+_.conformTotal++;
+$('#cf-fb',area).innerHTML='<button class="btn xs" id="cf-next">next \u2192</button>';
+freshBtn('cf-next',area).addEventListener('click',function(){ri++;showRound();});
+});opts.appendChild(card);});}
+showRound();}});
+
+// ---- 2: THE PRAISE TRAP ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Praise Trap</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Click each source of praise to reveal who they actually are. Then rate how much their praise should matter.</div>'+
+'<div class="fi d2" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="praise-cards"></div>'+
+'<div id="praise-fb" style="margin-top:12px;text-align:center"></div></div>';},
+onShow:function(el){
+var cards=$('#praise-cards',el);
+var fb=$('#praise-fb',el);
+fb.innerHTML='';
+var items=[
+{source:'1,000 strangers liked your post',reveal:'People who spent 0.3 seconds scrolling, know nothing about you, and will forget by tomorrow.'},
+{source:'Your boss praised your presentation',reveal:'One person\'s opinion, shaped by their own pressures, biases, and what they had for lunch.'},
+{source:'A famous person retweeted you',reveal:'Someone who tweets 50 times a day, probably didn\'t read past your headline.'},
+{source:'Everyone at the party laughed at your joke',reveal:'A room of people performing social bonding rituals. They\'d have laughed at most jokes.'},
+{source:'A critic gave your work a great review',reveal:'One human, with tastes formed by their particular life, applying standards that will change next decade.'}
+];
+var revealed=0;
+cards.innerHTML='';
+items.forEach(function(it){
+var card=mk('div','','<div style="padding:14px 18px;background:#fef0f7;border:2px solid #e84393;border-radius:12px;cursor:pointer;transition:all 0.3s">'+
+'<div style="font-weight:700;color:#e84393">'+it.source+'</div>'+
+'<div style="font-size:13px;color:#888;margin-top:2px">Click to reveal who\'s praising</div>'+
+'<div class="praise-reveal" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #ddd;font-size:15px;color:#00b894;font-weight:600"></div></div>');
+var row=card.firstChild;
+row.addEventListener('click',function(){
+if(this.dataset.done)return;this.dataset.done='1';
+this.style.borderColor='#00b894';this.style.background='#e6fff9';
+var rev=$('.praise-reveal',card);
+rev.style.display='block';rev.textContent=it.reveal;
+revealed++;sfxReveal();spawnParticles(480,row.offsetTop+60,'#6c5ce7',10);
+if(revealed>=items.length){
+fb.innerHTML='<div class="text s" style="color:#6c5ce7;font-weight:600;margin-bottom:8px">"Short-lived are both the praiser and the praised." \u2014 Marcus Aurelius</div>'+
+'<button class="btn fame sm" onclick="sfxClick();_next()">insult immunity \u2192</button>';}
+});
+cards.appendChild(card);
+});}});
+
+// ---- 3: INSULT IMMUNITY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Insult Immunity</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">An insult arrives. Choose the <span class="c-value">Stoic response</span>.</div>'+
+'<div id="insult-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#insult-area',el);area.innerHTML='';
+var rounds=[
+{insult:'"You\'re not smart enough for this role."',
+options:[
+{text:'"If true, I\'ll improve. If not, the speaker is mistaken and deserves compassion."',stoic:true,explain:'Assess the criticism on its merits. Either way, your response is up to you.'},
+{text:'"How DARE you! I\'ll prove you wrong!"',stoic:false,explain:'Reacting to prove them wrong means their opinion controls your behavior.'},
+{text:'"You\'re right, I\'m worthless."',stoic:false,explain:'Accepting an insult as identity is handing your self-worth to a stranger.'}]},
+{insult:'"Nobody actually respects you \u2014 they just tolerate you."',
+options:[
+{text:'"You may be right that my faults are greater than I realize. What specifically should I work on?"',stoic:true,explain:'The Stoic accepts criticism with humility and turns it into improvement. Disarms the attacker entirely.'},
+{text:'"That\'s because you poisoned them against me!"',stoic:false,explain:'Conspiracy thinking. Blaming externals you can\'t control.'},
+{text:'Walk away silently, devastated for weeks.',stoic:false,explain:'Silent suffering gives the insult permanent residence in your mind.'}]},
+{insult:'"Your work is mediocre at best."',
+options:[
+{text:'"I\'ll review my work honestly. Good criticism is a gift; bad criticism is noise."',stoic:true,explain:'Evaluate, don\'t react. If the criticism has merit, learn. If not, release.'},
+{text:'"YOUR work is mediocre!"',stoic:false,explain:'Mirror insult. Two people now wounded instead of zero.'},
+{text:'Quit the project entirely.',stoic:false,explain:'Letting one opinion destroy your commitment. Maximum attachment to external validation.'}]},
+{insult:'Someone publicly mocks your appearance.',
+options:[
+{text:'"My body is a tool, not my identity. Their opinion of it is their business, not mine."',stoic:true,explain:'"What is death? A mask to frighten children." Your appearance is another external \u2014 not up to you.'},
+{text:'Spend months obsessing over the perceived flaw.',stoic:false,explain:'Giving a stranger\'s 5-second judgment months of your life.'},
+{text:'Mock their appearance back.',stoic:false,explain:'The insult only works if you accept its premise. Returning it proves you did.'}]}
+];
+var ri=0;
+function showRound(){if(ri>=rounds.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'<b>'+_.insultScore+'/'+_.insultTotal+'</b> \u2014 The Stoic response to insult: assess, don\'t react. Accept what\'s true. Release what isn\'t. Either way, your peace remains.</div>'+
+'<div style="margin-top:12px"><button class="btn fame sm" onclick="sfxClick();_next()">the present moment \u2192</button></div>';return;}
+var r=rounds[ri];
+area.innerHTML='<div style="background:#ffe6e6;border:2px solid #d63031;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left">'+
+'<div style="font-weight:700;color:#d63031">Insult: '+r.insult+'</div></div>'+
+'<div id="in-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="in-fb" style="margin-top:8px"></div>';
+var opts=$('#in-opts',area);
+r.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){var oo=r.options[ci];
+c.classList.add(oo.stoic?'correct':'wrong');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(oo.stoic?'#00b894':'#d63031')+'">'+(oo.stoic?'\u2705 ':'\u274C ')+oo.explain+'</div>';});
+card.classList.add('picked');
+if(o.stoic){_.insultScore++;sfxGood();spawnParticles(480,200,'#00b894',15);}else{sfxBad();}
+_.insultTotal++;
+$('#in-fb',area).innerHTML='<button class="btn xs" id="in-next">next \u2192</button>';
+freshBtn('in-next',area).addEventListener('click',function(){ri++;showRound();});
+});opts.appendChild(card);});}
+showRound();}});
+
+// ---- 4: THE PRESENT MOMENT ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Present Moment</div>'+
+'<div class="text s fi d1" style="margin-top:10px;max-width:620px"><i>"Keep this in mind, that each of us lives only this present and indivisible moment."</i> \u2014 Marcus Aurelius</div>'+
+'<div class="fi d2" style="margin-top:20px;width:100%;max-width:500px" id="now-area"></div></div>';},
+onShow:function(el){
+var area=$('#now-area',el);
+area.innerHTML='<div style="position:relative;height:40px;background:#f0f0f0;border-radius:20px;overflow:hidden;margin-bottom:14px">'+
+'<div style="position:absolute;left:0;top:0;height:100%;width:40%;background:#6c5ce7;opacity:0.3;border-radius:20px 0 0 20px;transition:width 0.8s" id="past-zone"></div>'+
+'<div style="position:absolute;right:0;top:0;height:100%;width:40%;background:#e84393;opacity:0.3;border-radius:0 20px 20px 0;transition:width 0.8s" id="future-zone"></div>'+
+'<div style="position:absolute;left:50%;top:0;height:100%;width:4px;background:#f7b731;transform:translateX(-50%);z-index:2;transition:all 0.8s" id="now-line"></div>'+
+'<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#f7b731;z-index:3" id="now-label">NOW</div></div>'+
+'<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px">'+
+'<span style="color:#6c5ce7">Past worry</span><span style="color:#f7b731;font-weight:700">Present</span><span style="color:#e84393">Future anxiety</span></div>'+
+'<div class="text s" style="margin-bottom:12px">Click to <span class="c-time">shrink</span> the past and future. Expand the NOW.</div>'+
+'<button class="btn time sm" id="now-shrink">Shrink past & future</button>'+
+'<div id="now-msg" style="margin-top:12px"></div>';
+var clicks=0;
+freshBtn('now-shrink',area).addEventListener('click',function(){
+clicks++;sfxClick();
+var past=$('#past-zone',area);
+var future=$('#future-zone',area);
+var nowLine=$('#now-line',area);
+var pct=Math.max(5,40-clicks*12);
+past.style.width=pct+'%';
+future.style.width=pct+'%';
+nowLine.style.width=(4+clicks*8)+'px';
+nowLine.style.background='#f7b731';
+spawnParticles(480,180,'#f7b731',8);
+if(clicks>=3){
+_.timeScore++;_.timeTotal++;
+$('#now-msg',area).innerHTML='<div class="text s" style="color:#f7b731;font-weight:600;margin-bottom:8px">The present is all that exists. Past regret and future anxiety are judgments \u2014 not reality.</div>'+
+'<button class="btn fame sm" onclick="sfxClick();_next()">where your time goes \u2192</button>';
+}
+});}});
+
+// ---- 5: WHERE YOUR TIME GOES ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Where Your Time Goes</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px"><i>"We are careful with money but careless with time, though time is more valuable."</i> \u2014 Seneca</div>'+
+'<div class="fi d2" style="margin-top:12px;width:100%;max-width:680px" id="time-area"></div></div>';},
+onShow:function(el){
+var area=$('#time-area',el);
+area.innerHTML='<div style="display:flex;gap:20px;margin-bottom:16px">'+
+'<div style="flex:1;text-align:center;padding:16px;background:#e6fff9;border:2px solid #00b894;border-radius:14px">'+
+'<div style="font-size:28px">\u{1F4B0}</div><div style="font-weight:700;color:#00b894;margin-top:4px">Money budget</div>'+
+'<div style="font-size:14px;color:#666;margin-top:6px">You track every dollar. You negotiate prices. You compare deals.</div>'+
+'<div style="font-size:13px;color:#00b894;margin-top:4px;font-weight:600">Carefully managed</div></div>'+
+'<div style="flex:1;text-align:center;padding:16px;background:#ffe6e6;border:2px solid #d63031;border-radius:14px">'+
+'<div style="font-size:28px">\u23F0</div><div style="font-weight:700;color:#d63031;margin-top:4px">Time budget</div>'+
+'<div style="font-size:14px;color:#666;margin-top:6px">You give hours to scrolling, complaining, worrying about what others think.</div>'+
+'<div style="font-size:13px;color:#d63031;margin-top:4px;font-weight:600">Carelessly wasted</div></div></div>'+
+'<div class="text s" style="margin-bottom:12px">"People are frugal in guarding their private property; but as soon as it comes to squandering time they are most wasteful of the one thing in which it is right to be stingy." \u2014 Seneca</div>'+
+'<div style="text-align:center"><button class="btn fame sm" onclick="sfxClick();_next()">the double standard \u2192</button></div>';}});
+
+// ---- 6: THE DOUBLE STANDARD ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Double Standard</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Rate how annoying each behavior is. Then see the twist.</div>'+
+'<div id="double-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#double-area',el);area.innerHTML='';
+var behaviors=[
+{other:'Someone interrupts you in a meeting.',self:'You interrupted someone in a meeting last week.',gap:'You barely noticed when you did it. But when THEY do it...'},
+{other:'A friend cancels plans at the last minute.',self:'You cancelled plans last month because you "weren\'t feeling it."',gap:'Your cancellation felt justified. Theirs feels rude. Same action, different standard.'},
+{other:'Someone gives unsolicited advice about your life.',self:'You gave your friend unsolicited advice about their career yesterday.',gap:'Your advice was "helpful." Theirs is "intrusive." The only difference: whose mouth it comes from.'},
+{other:'A driver cuts you off aggressively.',self:'You changed lanes abruptly last week because you almost missed your exit.',gap:'When you do it: circumstances. When they do it: character flaw.'}
+];
+var bi=0,phase='rate';
+function showBehavior(){if(bi>=behaviors.length){
+area.innerHTML='<div class="text s" style="background:#f0efff;padding:14px;border-radius:12px;border-left:4px solid #6c5ce7">'+
+'<b>'+_.doubleScore+'/'+_.doubleTotal+'</b> \u2014 "We overlook faults in ourselves but find them easily in those around us." \u2014 Farnsworth on Stoic teaching. The mirror reveals: what annoys you in others lives in you.</div>'+
+'<div style="margin-top:12px"><button class="btn mirror sm" onclick="sfxClick();_next()">the integrity meter \u2192</button></div>';return;}
+var b=behaviors[bi];
+if(phase==='rate'){
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:10px;text-align:left;font-size:16px"><b>Someone else:</b> '+b.other+'</div>'+
+'<div class="text s" style="margin-bottom:8px">How annoying is this? (1=mild, 5=infuriating)</div>'+
+'<div style="display:flex;gap:8px;justify-content:center" id="db-rate"></div>';
+var rateEl=$('#db-rate',area);
+for(var r=1;r<=5;r++){
+(function(rating){
+var btn=mk('button','btn xs',''+rating);
+btn.addEventListener('click',function(){sfxClick();phase='reveal';showBehavior();});
+rateEl.appendChild(btn);
+})(r);
+}
+} else {
+area.innerHTML='<div style="background:#ffe6e6;border:2px solid #d63031;border-radius:10px;padding:12px 16px;margin-bottom:6px;text-align:left;font-size:16px"><b>Someone else:</b> '+b.other+'</div>'+
+'<div style="background:#f0efff;border:2px solid #6c5ce7;border-radius:10px;padding:12px 16px;margin-bottom:6px;text-align:left;font-size:16px"><b>But wait \u2014 YOU:</b> '+b.self+'</div>'+
+'<div class="text s" style="color:#6c5ce7;font-style:italic;margin-bottom:10px">'+b.gap+'</div>'+
+'<button class="btn xs mirror" id="db-next">next \u2192</button>';
+_.doubleScore++;_.doubleTotal++;
+sfxReveal();spawnParticles(480,200,'#6c5ce7',12);
+freshBtn('db-next',area).addEventListener('click',function(){bi++;phase='rate';showBehavior();});
+}}
+showBehavior();}});
+
+// ---- 7: THE INTEGRITY METER ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">The Hidden Integrity Meter</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Make choices. The <span class="c-fame">audience applause</span> meter is visible. But a <b>hidden</b> meter is also tracking something...</div>'+
+'<div id="integrity-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#integrity-area',el);area.innerHTML='';
+var applause=50;
+_.integrityHidden=50;
+var scenarios=[
+{situation:'Your team presents a project. You can take visible credit or honestly share it.',
+options:[
+{text:'Take the spotlight \u2014 you did most of the work anyway',applause:+20,integrity:-15,label:'applause'},
+{text:'Share credit accurately, even if it means less recognition',applause:-10,integrity:+20,label:'integrity'}]},
+{situation:'A popular opinion at dinner is one you privately disagree with.',
+options:[
+{text:'Go along with the group \u2014 why create friction?',applause:+15,integrity:-10,label:'applause'},
+{text:'Respectfully share your actual view',applause:-15,integrity:+20,label:'integrity'}]},
+{situation:'You could embellish your resume for a competitive application.',
+options:[
+{text:'Add some "creative enhancements" \u2014 everyone does it',applause:+10,integrity:-20,label:'applause'},
+{text:'Submit your honest qualifications',applause:-5,integrity:+15,label:'integrity'}]},
+{situation:'A friend asks if their terrible business idea is good.',
+options:[
+{text:'Tell them it\'s great \u2014 be supportive!',applause:+15,integrity:-15,label:'applause'},
+{text:'Kindly share your honest concerns',applause:-10,integrity:+20,label:'integrity'}]}
+];
+var si=0;
+function render(){
+area.innerHTML='<div style="margin-bottom:10px">'+
+'<div style="font-size:14px;color:#e84393;font-weight:600;margin-bottom:4px">\u{1F44F} Audience Applause: '+applause+'%</div>'+
+'<div class="meter"><div class="fill" style="width:'+applause+'%;background:#e84393"></div></div></div>'+
+'<div id="int-scenario"></div>';
+showScenario();
+}
+function showScenario(){
+var scEl=$('#int-scenario',area);
+if(si>=scenarios.length){
+scEl.innerHTML='<div style="margin-top:10px;padding:16px;background:#f0efff;border:2px solid #6c5ce7;border-radius:12px;text-align:center">'+
+'<div style="font-size:16px;font-weight:700;color:#6c5ce7;margin-bottom:6px">REVEAL: Your Hidden Integrity Meter</div>'+
+'<div class="meter" style="margin-bottom:8px"><div class="fill" style="width:'+_.integrityHidden+'%;background:#00b894"></div></div>'+
+'<div style="font-size:15px;color:#00b894;font-weight:700">Integrity: '+_.integrityHidden+'%</div>'+
+'<div style="font-size:14px;color:#888;margin-top:8px">Which meter were you playing for?</div></div>'+
+'<div style="margin-top:12px;text-align:center"><button class="btn mirror sm" onclick="sfxClick();_next()">what actually matters \u2192</button></div>';
+_.integrityScore=_.integrityHidden>=60?1:0;_.integrityTotal=1;
+return;}
+var sc=scenarios[si];
+scEl.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left;font-size:16px">'+(si+1)+'/'+scenarios.length+': '+sc.situation+'</div>'+
+'<div id="int-opts" style="display:flex;flex-direction:column;gap:8px"></div>';
+var opts=$('#int-opts',scEl);
+sc.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('picked'))return;
+$$('.sc-card',opts).forEach(function(c){c.classList.add('picked');c.style.pointerEvents='none';});
+applause=Math.max(0,Math.min(100,applause+o.applause));
+_.integrityHidden=Math.max(0,Math.min(100,_.integrityHidden+o.integrity));
+if(o.label==='applause'){sfxClick();card.classList.add('wrong');}
+else{sfxGood();card.classList.add('correct');spawnParticles(480,200,'#00b894',10);}
+si++;setTimeout(function(){render();},800);
+});opts.appendChild(card);});}
+render();}});
+
+// ---- 8: WHAT ACTUALLY MATTERS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">What Actually Matters</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Rank these 6 items from most to least valuable. Then compare with the Stoic ranking.</div>'+
+'<div id="rank-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#rank-area',el);
+var items=[
+{name:'Your character',stoicRank:1,color:'#00b894'},
+{name:'Your time',stoicRank:2,color:'#f7b731'},
+{name:'Your relationships',stoicRank:3,color:'#0984e3'},
+{name:'Your reputation',stoicRank:4,color:'#e84393'},
+{name:'Your possessions',stoicRank:5,color:'#e17055'},
+{name:'Others\' opinions of you',stoicRank:6,color:'#d63031'}
+];
+var userRank=[];
+var remaining=items.slice();
+area.innerHTML='<div id="rank-picks" style="margin-bottom:10px"></div>'+
+'<div style="font-size:14px;color:#888;margin-bottom:8px">Click items in order of importance (most important first):</div>'+
+'<div id="rank-items" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px"></div>'+
+'<div id="rank-fb"></div>';
+function renderItems(){
+var itemsEl=$('#rank-items',area);
+var picksEl=$('#rank-picks',area);
+itemsEl.innerHTML='';
+picksEl.innerHTML='';
+userRank.forEach(function(it,i){
+picksEl.innerHTML+='<div style="display:inline-block;padding:6px 14px;background:#e6fff9;border:2px solid #00b894;border-radius:20px;font-size:14px;font-weight:600;color:#00b894;margin:3px">'+(i+1)+'. '+it.name+'</div>';
+});
+remaining.forEach(function(it){
+var chip=mk('button','btn xs',''+it.name);
+chip.style.background='#f8f9fa';chip.style.borderColor='#ddd';chip.style.color='#333';
+chip.addEventListener('click',function(){
+sfxClick();userRank.push(it);
+remaining=remaining.filter(function(r){return r!==it;});
+if(remaining.length===0){showComparison();}else{renderItems();}
+});
+itemsEl.appendChild(chip);
+});}
+function showComparison(){
+var sorted=items.slice().sort(function(a,b){return a.stoicRank-b.stoicRank;});
+var matches=0;
+var html='<div style="display:flex;gap:16px;margin-bottom:12px"><div style="flex:1"><div style="font-weight:700;color:#888;margin-bottom:6px;font-size:14px">Your ranking:</div>';
+userRank.forEach(function(it,i){
+var stoicPos=sorted.indexOf(it);
+var match=stoicPos===i;
+if(match)matches++;
+html+='<div style="font-size:14px;padding:4px 10px;margin:2px 0;border-radius:6px;background:'+(match?'#e6fff9':'#ffe6e6')+'">'+(i+1)+'. '+it.name+(match?' \u2705':' \u274C')+'</div>';
+});
+html+='</div><div style="flex:1"><div style="font-weight:700;color:#00b894;margin-bottom:6px;font-size:14px">Stoic ranking:</div>';
+sorted.forEach(function(it,i){
+html+='<div style="font-size:14px;padding:4px 10px;margin:2px 0;border-radius:6px;background:#f8f9fa;border-left:3px solid '+it.color+'">'+(i+1)+'. '+it.name+'</div>';
+});
+html+='</div></div>';
+_.rankScore=matches;_.rankTotal=items.length;
+area.innerHTML=html+'<div class="text s" style="color:#00b894;font-weight:600;margin-bottom:8px">'+matches+'/'+items.length+' matches. The Stoic values character and time above reputation and possessions.</div>'+
+'<div style="text-align:center"><button class="btn fame sm" onclick="sfxClick();_next()">write your own script \u2192</button></div>';
+sfxGood();spawnParticles(480,200,'#00b894',15);
+}
+renderItems();}});
+
+// ---- 9: WRITE YOUR OWN SCRIPT ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:14px">Write Your Own Script</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:700px">Life scenario: the audience applauds the conventional choice. Integrity rewards the Stoic one.</div>'+
+'<div id="script-area" class="fi d2" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){
+var area=$('#script-area',el);area.innerHTML='';
+var scenarios=[
+{situation:'You\'re offered a high-status job you\'d hate, and a meaningful one nobody would be impressed by.',
+options:[
+{text:'Take the impressive job \u2014 think of the LinkedIn update!',conventional:true,explain:'Playing for the audience. Your daily experience will be misery with applause.'},
+{text:'Take the meaningful job. Your daily life matters more than other people\'s impression of it.',conventional:false,explain:'Writing your own script. "How much trouble he avoids by not looking to see what his neighbor does or thinks."'}]},
+{situation:'At a party, everyone is gossiping about a mutual friend. You could join in or stay silent.',
+options:[
+{text:'Join the gossip \u2014 it\'s harmless fun and builds social bonds',conventional:true,explain:'Convention rewards conformity. But Stoics see gossip as living through others\' opinions.'},
+{text:'Decline to participate. Change the subject or stay quiet.',conventional:false,explain:'The Stoic doesn\'t need the social reward of shared cruelty. Your integrity is worth more.'}]}
+];
+var si=0;
+function showScenario(){if(si>=scenarios.length){
+area.innerHTML='<div class="text s" style="background:#e6fff9;padding:14px;border-radius:12px;border-left:4px solid #00b894">'+
+'The audience will often applaud the wrong choice. The Stoic writes their own script \u2014 one where integrity is the plot, not applause.</div>'+
+'<div style="margin-top:12px"><button class="btn fame sm" onclick="sfxClick();_next()">choose your wisdom \u2192</button></div>';return;}
+var sc=scenarios[si];
+area.innerHTML='<div style="background:#f8f9fa;border-radius:10px;padding:12px 16px;margin-bottom:8px;text-align:left;font-size:16px">'+sc.situation+'</div>'+
+'<div id="sc-opts" style="display:flex;flex-direction:column;gap:8px"></div><div id="sc-fb" style="margin-top:8px"></div>';
+var opts=$('#sc-opts',area);
+sc.options.forEach(function(o){
+var card=mk('div','sc-card',o.text);
+card.addEventListener('click',function(){
+if(card.classList.contains('correct')||card.classList.contains('wrong'))return;
+$$('.sc-card',opts).forEach(function(c,ci){c.classList.add(sc.options[ci].conventional?'wrong':'correct');
+c.innerHTML+='<div style="font-size:13px;margin-top:4px;color:'+(sc.options[ci].conventional?'#d63031':'#00b894')+'">'+sc.options[ci].explain+'</div>';});
+card.classList.add('picked');
+if(!o.conventional){sfxGood();spawnParticles(480,200,'#00b894',15);}else{sfxBad();}
+$('#sc-fb',area).innerHTML='<button class="btn xs" id="sc-next">next \u2192</button>';
+freshBtn('sc-next',area).addEventListener('click',function(){si++;showScenario();});
+});opts.appendChild(card);});}
+showScenario();}});
+
+// ---- 10: CHOOSE YOUR WISDOM ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt">'+
+'<div class="text l fi" style="margin-top:18px">Choose Your Wisdom</div>'+
+'<div class="text s fi d1" style="margin-top:8px;max-width:680px">Select the quote that resonates most. It will appear on your profile.</div>'+
+'<div class="fi d2" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:680px" id="quote-area"></div></div>';},
+onShow:function(el){
+var area=$('#quote-area',el);area.innerHTML='';
+var quotes=[
+'"How much trouble he avoids by not looking to see what his neighbor does or thinks." \u2014 Marcus Aurelius',
+'"It is not the man who has too little who is poor, but the one who craves more." \u2014 Seneca',
+'"We are careful with money but careless with time, though time is more valuable." \u2014 Seneca',
+'"Short-lived are both the praiser and the praised, the rememberer and the remembered." \u2014 Marcus Aurelius',
+'"We condemn in others precisely what we detest but cannot see in ourselves." \u2014 Stoic teaching'
+];
+quotes.forEach(function(q,i){
+var card=mk('div','sc-card','<div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px" id="star-'+i+'">\u2606</span><span style="font-style:italic">'+q+'</span></div>');
+card.addEventListener('click',function(){
+$$('.sc-card',area).forEach(function(c){c.classList.remove('correct');c.querySelector('span').textContent='\u2606';});
+card.classList.add('correct');card.querySelector('#star-'+i).textContent='\u2605';
+_.favQuote=q;sfxClick();
+if(!$('#quote-next',area)){var wrap=document.createElement('div');wrap.style.marginTop='12px';wrap.id='qn-wrap';wrap.innerHTML='<button class="btn sm fame" id="quote-next" onclick="sfxClick();_next()">see your profile \u2192</button>';area.appendChild(wrap);}
+});area.appendChild(card);
+});}});
+
+// ---- 11: SUMMARY ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="text l fi">The Reputation Game Framework</div>'+
+'<div class="fi d1" style="margin-top:16px;max-width:600px">'+
+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
+'<div style="background:#fef0f7;border:2px solid #e84393;border-radius:12px;padding:12px;text-align:center">'+
+'<div style="font-weight:700;color:#e84393">Release</div><div style="font-size:13px;color:#888">Others\' opinions are externals</div></div>'+
+'<div style="background:#f0efff;border:2px solid #6c5ce7;border-radius:12px;padding:12px;text-align:center">'+
+'<div style="font-weight:700;color:#6c5ce7">Mirror</div><div style="font-size:13px;color:#888">See your faults in your critics</div></div>'+
+'<div style="background:#fff8e1;border:2px solid #f7b731;border-radius:12px;padding:12px;text-align:center">'+
+'<div style="font-weight:700;color:#f7b731">Revalue Time</div><div style="font-size:13px;color:#888">Guard time more than money</div></div>'+
+'<div style="background:#e6fff9;border:2px solid #00b894;border-radius:12px;padding:12px;text-align:center">'+
+'<div style="font-weight:700;color:#00b894">Integrity</div><div style="font-size:13px;color:#888">Play for the hidden meter</div></div></div></div>'+
+'<div class="text s fi d2" style="margin-top:14px;max-width:520px">The audience is fickle. Your integrity is yours. <span class="c-value">Write your own script.</span></div>'+
+'<div class="fi d3" style="margin-top:14px"><button class="btn sm fame" onclick="sfxClick();_next()">see your profile \u2192</button></div></div>';}});
+
+// ---- 12: PROFILE ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vt" style="overflow-y:auto">'+
+'<div class="text l fi" style="margin-top:14px">Your Reputation Profile</div>'+
+'<div id="profile-area" class="fi d1" style="width:100%;margin-top:10px"></div></div>';},
+onShow:function(el){var area=$('#profile-area',el);
+var cf=_.conformTotal?_.conformScore/_.conformTotal:0;
+var ins=_.insultTotal?_.insultScore/_.insultTotal:0;
+var tm=_.timeTotal?_.timeScore/_.timeTotal:0;
+var db=_.doubleTotal?_.doubleScore/_.doubleTotal:0;
+var ig=_.integrityTotal?_.integrityScore/_.integrityTotal:0;
+var rk=_.rankTotal?_.rankScore/_.rankTotal:0;
+var overall=(cf+ins+tm+db+ig+rk)/6;
+var profile,desc,emoji;
+if(overall>=0.75){profile='Free Agent';emoji='\u{1F3AD}';desc='You\'ve cut the strings. Conformity, praise, insults \u2014 none control your choices. You write your own script with integrity.';}
+else if(overall>=0.45){profile='Backstage Observer';emoji='\u{1F50D}';desc='You\'re learning to see behind the curtain. Keep practicing independence from the audience.';}
+else{profile='The Player';emoji='\u{1F3B2}';desc='The audience still has your strings. Return and practice \u2014 the Stoic theater awaits.';}
+function bar(label,val,color){
+return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'+
+'<div style="width:120px;font-size:14px;font-weight:600;text-align:right">'+label+'</div>'+
+'<div style="flex:1;background:#f0f0f0;border-radius:10px;height:18px;overflow:hidden">'+
+'<div style="height:100%;width:'+Math.round(val*100)+'%;background:'+color+';border-radius:10px;transition:width 1s"></div></div>'+
+'<div style="width:40px;font-size:14px;font-weight:700">'+Math.round(val*100)+'%</div></div>';}
+area.innerHTML='<div style="text-align:center;margin-bottom:16px"><div style="font-size:52px">'+emoji+'</div>'+
+'<div class="text xl">'+profile+'</div>'+
+'<div class="text s" style="color:#666;max-width:500px;margin:8px auto 0">'+desc+'</div></div>'+
+'<div style="max-width:500px;margin:0 auto">'+
+bar('Conformity',cf,'#e84393')+
+bar('Insult',ins,'#d63031')+
+bar('Present/Time',tm,'#f7b731')+
+bar('Double Standard',db,'#6c5ce7')+
+bar('Integrity',ig,'#00b894')+
+bar('Values Ranking',rk,'#0984e3')+
+'<div style="margin-top:8px;padding-top:8px;border-top:2px solid #eee">'+bar('Overall',overall,'#1a1a2e')+'</div></div>'+
+(_.favQuote?'<div style="margin-top:14px;text-align:center;font-style:italic;color:#666;font-size:15px;max-width:450px;margin-left:auto;margin-right:auto">Your chosen wisdom:<br><span style="color:#e84393;font-weight:600">'+_.favQuote+'</span></div>':'')+
+'<div style="margin-top:14px;text-align:center"><button class="btn sm fame" onclick="sfxClick();_next()">credits \u2192</button></div>';}});
+
+// ---- 13: CREDITS ----
+SLIDES.push({build:function(el){
+el.innerHTML='<div class="slide-content vc">'+
+'<div class="fi">'+svgMasks(120,96)+'</div>'+
+'<div class="text l fi d1">The Reputation Game</div>'+
+'<div class="text s fi d1" style="margin-top:8px;color:#888">An explorable explanation</div>'+
+'<div class="text s fi d2" style="margin-top:18px;max-width:500px;text-align:left;color:#666;line-height:1.7">'+
+'<b>Based on:</b><br>'+
+'\u2022 <i>The Practicing Stoic</i> by Ward Farnsworth \u2014 Chapters 7 & 8<br>'+
+'\u2022 Marcus Aurelius \u2014 <i>Meditations</i><br>'+
+'\u2022 Seneca \u2014 <i>Letters</i> and <i>On the Shortness of Life</i><br>'+
+'\u2022 Epictetus \u2014 <i>Discourses</i><br><br>'+
+'<b>Inspired by:</b><br>'+
+'\u2022 Nicky Case \u2014 Explorable explanations format<br><br>'+
+'<b>Built with:</b> Vanilla HTML, CSS, JS<br>No frameworks. No dependencies. Just a browser.</div>'+
+'<div class="fi d3" style="margin-top:18px"><button class="btn sm fame" onclick="resetGame()">play again \u21BA</button></div></div>';}});
+
+/* ---- init ---- */
+buildDots();goTo(0,true);
+})();
+</script>
+</body>
+</html>
